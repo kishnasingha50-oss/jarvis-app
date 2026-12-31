@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">Jarvis</string>
+    <string name="accessibility_service_label">Jarvis Phone Control</string>
+    <string name="accessibility_service_description">Allows Jarvis to press Home/Back, scroll, and help control apps when you speak a command.</string>
+</resources>
