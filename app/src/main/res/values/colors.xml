@@ -1,0 +1,10 @@
+<resources>
+    <color name="bg_dark">#080D1A</color>
+    <color name="card_dark">#111A2E</color>
+    <color name="accent_cyan">#00D4FF</color>
+    <color name="accent_pink">#FF5FA2</color>
+    <color name="text_primary">#F2F6FF</color>
+    <color name="text_secondary">#9FB0CC</color>
+    <color name="status_ok">#2CE59B</color>
+    <color name="status_warn">#FFB020</color>
+</resources>
