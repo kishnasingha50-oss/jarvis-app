@@ -2,113 +2,89 @@
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/bg_dark"
-    android:padding="20dp">
+    android:background="#EEF5FF"
+    android:fillViewport="true">
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:orientation="vertical">
+        android:orientation="vertical"
+        android:padding="20dp">
 
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Jarvis API Settings"
-            android:textColor="@color/accent_cyan"
-            android:textSize="22sp"
+            android:text="Jarvis Settings"
+            android:textColor="#0F172A"
+            android:textSize="26sp"
             android:textStyle="bold" />
 
         <TextView
-            android:layout_width="match_parent"
+            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
-            android:text="Sirf Google Gemini API Key aur ElevenLabs API Key daalein. Kabhi bhi UPI ID/PIN na daalein."
-            android:textColor="@color/status_warn"
+            android:layout_marginTop="4dp"
+            android:text="Sirf Google Gemini API Key daalein (AIza...)"
+            android:textColor="#475569"
             android:textSize="13sp" />
 
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="18dp"
-            android:text="Google Gemini API Key"
-            android:textColor="@color/text_primary"
-            android:textStyle="bold" />
-
-        <EditText
-            android:id="@+id/etGeminiKey"
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
+            android:layout_marginTop="20dp"
             android:background="@drawable/bg_card"
-            android:hint="AIzaSy..."
-            android:inputType="textPassword"
-            android:padding="12dp"
-            android:textColor="@color/text_primary"
-            android:textColorHint="@color/text_secondary" />
+            android:backgroundTint="#FFFFFF"
+            android:elevation="2dp"
+            android:orientation="vertical"
+            android:padding="16dp">
 
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
-            android:text="ElevenLabs API Key (optional)"
-            android:textColor="@color/text_primary"
-            android:textStyle="bold" />
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Google Gemini API Key"
+                android:textColor="#2563EB"
+                android:textSize="14sp"
+                android:textStyle="bold" />
 
-        <EditText
-            android:id="@+id/etElevenKey"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
-            android:background="@drawable/bg_card"
-            android:hint="sk_..."
-            android:inputType="textPassword"
-            android:padding="12dp"
-            android:textColor="@color/text_primary"
-            android:textColorHint="@color/text_secondary" />
+            <EditText
+                android:id="@+id/etGeminiKey"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:background="#F1F5F9"
+                android:hint="AIzaSy... yahan paste karein"
+                android:inputType="textPassword"
+                android:padding="14dp"
+                android:textColor="#0F172A"
+                android:textColorHint="#64748B" />
 
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
-            android:text="ElevenLabs Female Voice ID"
-            android:textColor="@color/accent_pink"
-            android:textStyle="bold" />
+            <Button
+                android:id="@+id/btnGetApiKey"
+                style="@style/Widget.Material3.Button.OutlinedButton"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:text="Get API Key (Google AI Studio)"
+                android:textColor="#1D4ED8" />
 
-        <EditText
-            android:id="@+id/etFemaleVoiceId"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
-            android:background="@drawable/bg_card"
-            android:hint="Paste your ElevenLabs Female Voice ID"
-            android:padding="12dp"
-            android:textColor="@color/text_primary"
-            android:textColorHint="@color/text_secondary" />
-
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
-            android:text="ElevenLabs Male Voice ID"
-            android:textColor="@color/accent_cyan"
-            android:textStyle="bold" />
-
-        <EditText
-            android:id="@+id/etMaleVoiceId"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
-            android:background="@drawable/bg_card"
-            android:hint="Paste your ElevenLabs Male Voice ID"
-            android:padding="12dp"
-            android:textColor="@color/text_primary"
-            android:textColorHint="@color/text_secondary" />
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:text="Note: Ye Google Pay / UPI PIN nahi hai. Upar button dabakar AIza wali Gemini API Key banayein."
+                android:textColor="#64748B"
+                android:textSize="12sp" />
+        </LinearLayout>
 
         <Button
             android:id="@+id/btnSave"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="24dp"
-            android:text="Save Settings" />
+            android:layout_marginTop="20dp"
+            android:backgroundTint="#2563EB"
+            android:padding="14dp"
+            android:text="Save Settings"
+            android:textColor="#FFFFFF"
+            android:textSize="15sp"
+            android:textStyle="bold" />
     </LinearLayout>
 </ScrollView>
