@@ -73,7 +73,7 @@ class MainActivity : AppCompatActivity() {
         else binding.rbFemale.isChecked = true
         binding.rbFemale.setOnClickListener { pickVoice(true) }
         binding.rbMale.setOnClickListener { pickVoice(false) }
-        binding.btnMenu.setOnClickListener { showMenu() }
+        binding.btnMenu.text = "⚙️"; binding.btnMenu.setOnClickListener { startActivity(Intent(this, SettingsActivity::class.java)) }
         binding.btnEnergy.setOnClickListener { Toast.makeText(this, "Jarvis Energy: 1 • Ready!", Toast.LENGTH_SHORT).show() }
         binding.btnSettings.setOnClickListener { startActivity(Intent(this, SettingsActivity::class.java)) }
         binding.btnGrantPermissions.setOnClickListener { showPermWizard() }
@@ -183,13 +183,6 @@ class MainActivity : AppCompatActivity() {
         root.addView(ftr); dlg.setContentView(root)
     }
 
-    private fun showMenu() {
-        val items = arrayOf("🔑 API Key / Settings", "🎙️ Voice Changer (6 Awaaz / Venom)", "🛡️ Permissions (${binding.tvPermStatus.text})", "🧹 Full Girl Mode", "ℹ️ About Jarvis")
-        AlertDialog.Builder(this).setTitle("Jarvis Menu").setItems(items) { _, i ->
-            when (i) { 0, 1 -> startActivity(Intent(this, SettingsActivity::class.java)); 2 -> showPermWizard(); 3 -> resetFullGirl(); 4 -> lifecycleScope.launch { speakNow("Mujhe Krishna ne banaya hai.") } }
-        }.show()
-    }
-
     private fun pickVoice(f: Boolean) {
         val list = ElevenLabsTts.BUILT_IN_VOICES.filter { it.isFemale == f }
         AlertDialog.Builder(this).setTitle(if (f) "Ladki ki Awaaz" else "Ladke / Venom Awaaz").setItems(list.map { it.label }.toTypedArray()) { _, i ->
@@ -212,13 +205,6 @@ class MainActivity : AppCompatActivity() {
             binding.ivAvatar.animate().scaleX(0.46f).scaleY(0.46f).translationY(up).setDuration(500).withEndAction { startFloat(0.46f, up) }.start()
             binding.tvTranscript.maxLines = 10; binding.tvTranscript.animate().translationY(-14f).setDuration(350).start()
         }
-    }
-
-    private fun resetFullGirl() {
-        chatMode = false; history.clear(); binding.tvTranscript.maxLines = 2
-        binding.tvTranscript.text = "Hello babu, shona, kya kholoon tumhare liye?"
-        binding.tvTranscript.animate().translationY(0f).setDuration(300).start()
-        binding.ivAvatar.animate().scaleX(1f).scaleY(1f).translationY(0f).setDuration(450).withEndAction { startFloat(1f, 0f) }.start()
     }
 
     private fun playWakeUpIntro() {
