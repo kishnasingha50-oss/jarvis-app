@@ -1,6 +1,9 @@
 package com.jarvis.assistant
 
 import android.Manifest
+import android.animation.ObjectAnimator
+import android.animation.PropertyValuesHolder
+import android.animation.ValueAnimator
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -12,6 +15,8 @@ import android.provider.Settings
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
+import android.view.View
+import android.view.animation.AccelerateDecelerateInterpolator
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
@@ -36,6 +41,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var audioManager: AudioManager
     private var savedNotifVol = -1
     private var savedSystemVol = -1
+    private var idleAnimator: ObjectAnimator? = null
+    private var micPulseAnimator: ObjectAnimator? = null
 
     private val permLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
@@ -47,6 +54,8 @@ class MainActivity : AppCompatActivity() {
         setContentView(binding.root)
         tts = ElevenLabsTts(this)
         audioManager = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+
+        startAvatarAnimations()
 
         val savedVoice = Prefs.get(this, Prefs.KEY_GENDER, "female_1")
         if (savedVoice.startsWith("male")) {
@@ -85,6 +94,58 @@ class MainActivity : AppCompatActivity() {
             if (text.isNotBlank()) {
                 binding.etCommand.text?.clear()
                 handleCommand(text)
+            }
+        }
+    }
+
+    private fun startAvatarAnimations() {
+        val avatar = binding.ivAvatar
+        avatar.alpha = 0f
+        avatar.scaleX = 1.08f
+        avatar.scaleY = 1.08f
+        avatar.animate()
+            .alpha(1f)
+            .scaleX(1f)
+            .scaleY(1f)
+            .setDuration(1200)
+            .setInterpolator(AccelerateDecelerateInterpolator())
+            .withEndAction {
+                val pScaleX = PropertyValuesHolder.ofFloat(View.SCALE_X, 1.0f, 1.035f)
+                val pScaleY = PropertyValuesHolder.ofFloat(View.SCALE_Y, 1.0f, 1.035f)
+                val pMoveY = PropertyValuesHolder.ofFloat(View.TRANSLATION_Y, 0f, -14f)
+                idleAnimator = ObjectAnimator.ofPropertyValuesHolder(avatar, pScaleX, pScaleY, pMoveY).apply {
+                    duration = 2600
+                    repeatCount = ValueAnimator.INFINITE
+                    repeatMode = ValueAnimator.REVERSE
+                    interpolator = AccelerateDecelerateInterpolator()
+                    start()
+                }
+            }
+            .start()
+    }
+
+    private fun setActiveGlow(active: Boolean) {
+        runOnUiThread {
+            if (active) {
+                if (micPulseAnimator == null) {
+                    val sx = PropertyValuesHolder.ofFloat(View.SCALE_X, 1.0f, 1.12f)
+                    val sy = PropertyValuesHolder.ofFloat(View.SCALE_Y, 1.0f, 1.12f)
+                    val alpha = PropertyValuesHolder.ofFloat(View.ALPHA, 1.0f, 0.85f)
+                    micPulseAnimator = ObjectAnimator.ofPropertyValuesHolder(binding.btnMic, sx, sy, alpha).apply {
+                        duration = 650
+                        repeatCount = ValueAnimator.INFINITE
+                        repeatMode = ValueAnimator.REVERSE
+                        start()
+                    }
+                }
+                idleAnimator?.duration = 950
+            } else {
+                micPulseAnimator?.cancel()
+                micPulseAnimator = null
+                binding.btnMic.scaleX = 1f
+                binding.btnMic.scaleY = 1f
+                binding.btnMic.alpha = 1f
+                idleAnimator?.duration = 2600
             }
         }
     }
@@ -181,6 +242,7 @@ class MainActivity : AppCompatActivity() {
             return
         }
         continuousListening = true
+        setActiveGlow(true)
         binding.tvStatus.text = "ON • Speed Listening..."
         lifecycleScope.launch {
             speakNow("Start ho gaya, boliye.")
@@ -191,6 +253,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun stopHandsFree() {
         continuousListening = false
+        setActiveGlow(false)
         muteBeep(false)
         speechRecognizer?.destroy()
         speechRecognizer = null
@@ -275,14 +338,18 @@ class MainActivity : AppCompatActivity() {
 
     private suspend fun speakNow(text: String) {
         isSpeaking = true
+        setActiveGlow(true)
         muteBeep(false)
         val voicePreset = Prefs.get(this@MainActivity, Prefs.KEY_GENDER, "female_1")
         tts.speak(text, "", "", voicePreset)
         isSpeaking = false
+        if (!continuousListening) setActiveGlow(false)
     }
 
     override fun onDestroy() {
         continuousListening = false
+        idleAnimator?.cancel()
+        micPulseAnimator?.cancel()
         muteBeep(false)
         speechRecognizer?.destroy()
         tts.release()
