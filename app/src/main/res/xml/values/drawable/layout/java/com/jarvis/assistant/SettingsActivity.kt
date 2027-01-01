@@ -41,7 +41,7 @@ class SettingsActivity : AppCompatActivity() {
         binding.etJarvisName.setText(Prefs.get(this, "jarvis_name", "Jarvis"))
         binding.etGeminiKey.setText(Prefs.get(this, Prefs.KEY_GEMINI))
         binding.etElevenKey.setText(Prefs.get(this, Prefs.KEY_ELEVEN))
-        binding.etModelName.setText(Prefs.get(this, "gemini_model", "gemini-2.5-flash"))
+        binding.etModelName.setText(Prefs.get(this, "gemini_model", "gemini-4-live"))
         binding.etSystemPrompt.setText(Prefs.get(this, "system_prompt", "Tum helpful voice assistant ho. Mujhe Krishna ne banaya hai."))
         updateVoiceLabel()
 
@@ -76,7 +76,7 @@ class SettingsActivity : AppCompatActivity() {
     private fun saveAndVerifyKey() {
         val name = binding.etJarvisName.text.toString().trim().ifBlank { "Jarvis" }
         val key = binding.etGeminiKey.text.toString().trim()
-        val model = binding.etModelName.text.toString().trim().ifBlank { "gemini-2.5-flash" }
+        val model = binding.etModelName.text.toString().trim().ifBlank { "gemini-4-live" }
         val prompt = binding.etSystemPrompt.text.toString().trim()
 
         Prefs.put(this, "jarvis_name", name)
@@ -88,7 +88,6 @@ class SettingsActivity : AppCompatActivity() {
         if (key.isBlank()) {
             binding.tvKeyStatus.text = "API key khali hai!"
             binding.tvKeyStatus.setTextColor(Color.parseColor("#DC2626"))
-            lifecycleScope.launch { tts.speak("Kripya sahi Gemini API key daalein.", "", "", Prefs.get(this@SettingsActivity, Prefs.KEY_GENDER, "female_1")) }
             return
         }
 
@@ -108,7 +107,6 @@ class SettingsActivity : AppCompatActivity() {
                 binding.tvKeyStatus.text = "❌ Galat API key! Dobara check karo."
                 binding.tvKeyStatus.setTextColor(Color.parseColor("#DC2626"))
                 Toast.makeText(this@SettingsActivity, "❌ Galat API Key!", Toast.LENGTH_LONG).show()
-                tts.speak("Ye API key galat hai bhai! Kripya sahi Gemini API key daalo.", "", "", voice)
             }
         }
     }
