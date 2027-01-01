@@ -7,6 +7,7 @@ import android.animation.ValueAnimator
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Color
 import android.media.AudioManager
 import android.net.Uri
 import android.os.Build
@@ -15,8 +16,11 @@ import android.provider.Settings
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
+import android.view.Gravity
 import android.view.View
+import android.view.ViewGroup
 import android.view.animation.AccelerateDecelerateInterpolator
+import android.widget.FrameLayout
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
@@ -55,7 +59,7 @@ class MainActivity : AppCompatActivity() {
         tts = ElevenLabsTts(this)
         audioManager = getSystemService(Context.AUDIO_SERVICE) as AudioManager
 
-        startAvatarAnimations()
+        playWakeUpEyelidIntro()
 
         val savedVoice = Prefs.get(this, Prefs.KEY_GENDER, "female_1")
         if (savedVoice.startsWith("male")) {
@@ -67,12 +71,12 @@ class MainActivity : AppCompatActivity() {
         binding.rbFemale.setOnClickListener { showVoicePicker(isFemale = true) }
         binding.rbMale.setOnClickListener { showVoicePicker(isFemale = false) }
 
-        val welcome = "Sabko dhanyawaad Krishna ka Jarvis app download karne ke liye! Aap is app mein sab kuch kar sakte hain."
-        binding.tvTranscript.text = "Jarvis: $welcome"
+        val wakeSpeech = "Ruko, main abhi neend se uthi hoon. Ek minute ruko... Bas haan, ab main tumko dekh pa rahi hoon! Kya karna hai mere ko batao? Pehle sab permission allow kar do, phir main tumhara mobile aur apps control karungi, tumhare saath baat karungi, YouTube par video chala dungi, aur call ya SMS bhi bhej dungi!"
+        binding.tvTranscript.text = "Jarvis: $wakeSpeech"
 
         lifecycleScope.launch {
-            delay(500)
-            speakNow(welcome)
+            delay(900)
+            speakNow(wakeSpeech)
         }
 
         binding.btnSettings.setOnClickListener {
@@ -98,30 +102,69 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun startAvatarAnimations() {
-        val avatar = binding.ivAvatar
-        avatar.alpha = 0f
-        avatar.scaleX = 1.08f
-        avatar.scaleY = 1.08f
-        avatar.animate()
-            .alpha(1f)
-            .scaleX(1f)
-            .scaleY(1f)
-            .setDuration(1200)
-            .setInterpolator(AccelerateDecelerateInterpolator())
-            .withEndAction {
-                val pScaleX = PropertyValuesHolder.ofFloat(View.SCALE_X, 1.0f, 1.035f)
-                val pScaleY = PropertyValuesHolder.ofFloat(View.SCALE_Y, 1.0f, 1.035f)
-                val pMoveY = PropertyValuesHolder.ofFloat(View.TRANSLATION_Y, 0f, -14f)
-                idleAnimator = ObjectAnimator.ofPropertyValuesHolder(avatar, pScaleX, pScaleY, pMoveY).apply {
-                    duration = 2600
-                    repeatCount = ValueAnimator.INFINITE
-                    repeatMode = ValueAnimator.REVERSE
-                    interpolator = AccelerateDecelerateInterpolator()
-                    start()
-                }
-            }
-            .start()
+    private fun playWakeUpEyelidIntro() {
+        val root = binding.root as FrameLayout
+        val topLid = View(this).apply {
+            setBackgroundColor(Color.parseColor("#080D18"))
+            layoutParams = FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                Gravity.TOP
+            )
+        }
+        val bottomLid = View(this).apply {
+            setBackgroundColor(Color.parseColor("#080D18"))
+            layoutParams = FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                Gravity.BOTTOM
+            )
+        }
+        root.addView(topLid)
+        root.addView(bottomLid)
+
+        binding.ivAvatar.scaleX = 1.10f
+        binding.ivAvatar.scaleY = 1.10f
+
+        root.post {
+            val halfH = (root.height / 2f) + 40f
+            topLid.layoutParams = (topLid.layoutParams as FrameLayout.LayoutParams).apply { height = halfH.toInt() }
+            bottomLid.layoutParams = (bottomLid.layoutParams as FrameLayout.LayoutParams).apply { height = halfH.toInt() }
+            root.requestLayout()
+
+            topLid.animate().translationY(-halfH * 0.35f).setDuration(750).withEndAction {
+                topLid.animate().translationY(0f).setDuration(260).withEndAction {
+                    topLid.animate().translationY(-halfH * 1.15f).setDuration(950)
+                        .setInterpolator(AccelerateDecelerateInterpolator())
+                        .withEndAction { root.removeView(topLid) }.start()
+                }.start()
+            }.start()
+
+            bottomLid.animate().translationY(halfH * 0.35f).setDuration(750).withEndAction {
+                bottomLid.animate().translationY(0f).setDuration(260).withEndAction {
+                    bottomLid.animate().translationY(halfH * 1.15f).setDuration(950)
+                        .setInterpolator(AccelerateDecelerateInterpolator())
+                        .withEndAction { root.removeView(bottomLid) }.start()
+                }.start()
+            }.start()
+
+            binding.ivAvatar.animate()
+                .scaleX(1f).scaleY(1f)
+                .setDuration(1900)
+                .setInterpolator(AccelerateDecelerateInterpolator())
+                .withEndAction {
+                    val pScaleX = PropertyValuesHolder.ofFloat(View.SCALE_X, 1.0f, 1.038f)
+                    val pScaleY = PropertyValuesHolder.ofFloat(View.SCALE_Y, 1.0f, 1.038f)
+                    val pMoveY = PropertyValuesHolder.ofFloat(View.TRANSLATION_Y, 0f, -15f)
+                    idleAnimator = ObjectAnimator.ofPropertyValuesHolder(binding.ivAvatar, pScaleX, pScaleY, pMoveY).apply {
+                        duration = 2500
+                        repeatCount = ValueAnimator.INFINITE
+                        repeatMode = ValueAnimator.REVERSE
+                        interpolator = AccelerateDecelerateInterpolator()
+                        start()
+                    }
+                }.start()
+        }
     }
 
     private fun setActiveGlow(active: Boolean) {
@@ -145,7 +188,7 @@ class MainActivity : AppCompatActivity() {
                 binding.btnMic.scaleX = 1f
                 binding.btnMic.scaleY = 1f
                 binding.btnMic.alpha = 1f
-                idleAnimator?.duration = 2600
+                idleAnimator?.duration = 2500
             }
         }
     }
@@ -180,13 +223,13 @@ class MainActivity : AppCompatActivity() {
         val presets = ElevenLabsTts.BUILT_IN_VOICES.filter { it.isFemale == isFemale }
         val labels = presets.map { it.label }.toTypedArray()
         AlertDialog.Builder(this)
-            .setTitle(if (isFemale) "Ladki ki Awaaz Chunein (3)" else "Ladke ki Awaaz Chunein (2)")
+            .setTitle(if (isFemale) "Ladki ki Awaaz Chunein (3 AI)" else "Ladke ki Awaaz Chunein (2 AI)")
             .setItems(labels) { _, idx ->
                 val chosen = presets[idx]
                 Prefs.put(this, Prefs.KEY_GENDER, chosen.id)
                 Toast.makeText(this, "Active: ${chosen.label}", Toast.LENGTH_SHORT).show()
                 lifecycleScope.launch {
-                    speakNow("Namaste! Ab aap meri ye nayi awaaz sun rahe hain. Mujhe Krishna ne banaya hai.")
+                    speakNow("Hello babu, shona, kya kholoon tumhare liye? Mujhe Krishna ne banaya hai.")
                 }
             }
             .show()
@@ -245,8 +288,8 @@ class MainActivity : AppCompatActivity() {
         setActiveGlow(true)
         binding.tvStatus.text = "ON • Speed Listening..."
         lifecycleScope.launch {
-            speakNow("Start ho gaya, boliye.")
-            delay(1100)
+            speakNow("Hello babu, shona, kya kholoon tumhare liye?")
+            delay(1400)
             listenOnce()
         }
     }
