@@ -236,6 +236,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun enterChatMode() {
         if (chatMode) return; chatMode = true
+        stopWave()
         runOnUiThread {
             val up = -(binding.root.height * 0.24f)
             binding.ivAvatar.animate().scaleX(0.46f).scaleY(0.46f).translationY(up).setDuration(500).withEndAction { startFloat(0.46f, up) }.start()
@@ -262,7 +263,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun startWave() {
-        if (waveAnim1 != null) return
+        if (chatMode || waveAnim1 != null) return
         fun pulse(v: View?, ms: Long, max: Float) = v?.let {
             ObjectAnimator.ofPropertyValuesHolder(it, PropertyValuesHolder.ofFloat(View.SCALE_X, 0.96f, max), PropertyValuesHolder.ofFloat(View.SCALE_Y, 0.96f, max), PropertyValuesHolder.ofFloat(View.ALPHA, 0.75f, 0.08f)).apply {
                 duration = ms; repeatCount = ValueAnimator.INFINITE; interpolator = AccelerateDecelerateInterpolator(); start()
@@ -273,12 +274,16 @@ class MainActivity : AppCompatActivity() {
 
     private fun stopWave() {
         waveAnim1?.cancel(); waveAnim2?.cancel(); waveAnim1 = null; waveAnim2 = null
-        listOf(wave1, wave2).forEach { it?.scaleX = 1f; it?.scaleY = 1f; it?.alpha = 0.28f }
+        listOf(wave1, wave2).forEach { it?.scaleX = 1f; it?.scaleY = 1f; it?.alpha = if (chatMode) 0f else 0.28f }
     }
 
     private fun setGlow(on: Boolean) = runOnUiThread {
-        if (on) { if (micPulse == null) micPulse = ObjectAnimator.ofPropertyValuesHolder(binding.btnMic, PropertyValuesHolder.ofFloat(View.SCALE_X, 1f, 1.12f), PropertyValuesHolder.ofFloat(View.SCALE_Y, 1f, 1.12f)).apply { duration = 550; repeatCount = ValueAnimator.INFINITE; repeatMode = ValueAnimator.REVERSE; start() }; startWave() }
-        else { micPulse?.cancel(); micPulse = null; binding.btnMic.scaleX = 1f; binding.btnMic.scaleY = 1f; stopWave() }
+        if (on) {
+            if (micPulse == null) micPulse = ObjectAnimator.ofPropertyValuesHolder(binding.btnMic, PropertyValuesHolder.ofFloat(View.SCALE_X, 1f, 1.12f), PropertyValuesHolder.ofFloat(View.SCALE_Y, 1f, 1.12f)).apply { duration = 550; repeatCount = ValueAnimator.INFINITE; repeatMode = ValueAnimator.REVERSE; start() }
+            if (!chatMode) startWave()
+        } else {
+            micPulse?.cancel(); micPulse = null; binding.btnMic.scaleX = 1f; binding.btnMic.scaleY = 1f; stopWave()
+        }
     }
 
     private fun muteBeep(mute: Boolean) {
@@ -299,7 +304,7 @@ class MainActivity : AppCompatActivity() {
                 setRecognitionListener(object : RecognitionListener {
                     override fun onReadyForSpeech(p: Bundle?) { binding.tvStatus.text = "Sun raha hoon..." }
                     override fun onBeginningOfSpeech() {}
-                    override fun onRmsChanged(r: Float) { val k = (1f + (r.coerceIn(0f, 10f) / 30f)); wave1?.scaleX = k; wave1?.scaleY = k; wave2?.scaleX = k + 0.1f; wave2?.scaleY = k + 0.1f }
+                    override fun onRmsChanged(r: Float) { if (chatMode) return; val k = (1f + (r.coerceIn(0f, 10f) / 30f)); wave1?.scaleX = k; wave1?.scaleY = k; wave2?.scaleX = k + 0.1f; wave2?.scaleY = k + 0.1f }
                     override fun onBufferReceived(b: ByteArray?) {}
                     override fun onEndOfSpeech() { binding.tvStatus.text = "Jawab la rahi hoon..." }
                     override fun onPartialResults(p: Bundle?) {}
@@ -314,7 +319,9 @@ class MainActivity : AppCompatActivity() {
 
     private fun localStatusReply(cmd: String): String? {
         val c = cmd.lowercase()
-        if (c.contains("battery") || c.contains("बैटरी") || c.contains("charge")) {
+        val isBatteryAsk = (c.contains("battery") || c.contains("बैटरी") || c.contains("charge")) &&
+            (c.contains("kitn") || c.contains("percent") || c.contains("status") || c.contains("कितन") || c.contains("है") || c.contains("batao") || c.length <= 22)
+        if (isBatteryAsk) {
             val i = registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
             val lvl = i?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
             val scl = i?.getIntExtra(BatteryManager.EXTRA_SCALE, -1) ?: -1
@@ -322,12 +329,16 @@ class MainActivity : AppCompatActivity() {
             val ch = i?.getIntExtra(BatteryManager.EXTRA_STATUS, -1) == BatteryManager.BATTERY_STATUS_CHARGING
             return "Abhi tumhare mobile ki battery $pct percent hai" + if (ch) " aur charge ho rahi hai." else "."
         }
-        if (c.contains("time") || c.contains("samay") || c.contains("baje") || c.contains("टाइम") || c.contains("समय") || c.contains("date") || c.contains("tarikh")) {
+        val isTimeAsk = (c.contains("time") || c.contains("samay") || c.contains("baje") || c.contains("टाइम") || c.contains("समय") || c.contains("बजे")) &&
+            (c.contains("kya") || c.contains("kitn") || c.contains("abhi") || c.contains("क्या") || c.contains("कितन") || c.contains("अभी") || c.length <= 18)
+        if (isTimeAsk) {
             val t = SimpleDateFormat("h:mm a", Locale.ENGLISH).format(Date())
             val d = SimpleDateFormat("d MMMM yyyy", Locale.ENGLISH).format(Date())
             return "Abhi samay $t ho raha hai aur aaj $d hai."
         }
-        if (c.contains("usage") || c.contains("percent") || c.contains("khel") || c.contains("favorite") || c.contains("favourite") || c.contains("खेल") || c.contains("फेवरेट") || c.contains("परसेंट")) {
+        val isAppUsageAsk = c.contains("app usage") || c.contains("screen time") ||
+            (c.contains("app") && (c.contains("zyada") || c.contains("jyada") || c.contains("usage") || c.contains("use") || c.contains("ज़्यादा") || c.contains("यूज़")))
+        if (isAppUsageAsk) {
             val ops = getSystemService(Context.APP_OPS_SERVICE) as AppOpsManager
             val mode = if (Build.VERSION.SDK_INT >= 29) ops.unsafeCheckOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), packageName)
             else ops.checkOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), packageName)
@@ -354,6 +365,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun runCommand(cmd: String) {
         enterChatMode(); binding.tvStatus.text = "Soch rahi hoon..."
+        val prevHistory = history.toList()
         history.add("YOU: $cmd"); if (history.size > 6) history.removeAt(0)
         binding.tvTranscript.text = history.joinToString("\n\n") + "\n\nJARVIS: ..."
         lifecycleScope.launch {
@@ -361,7 +373,7 @@ class MainActivity : AppCompatActivity() {
             val reply = if (local != null) {
                 binding.tvStatus.text = "Done: info"; local
             } else {
-                val resp = GeminiClient.ask(Prefs.get(this@MainActivity, Prefs.KEY_GEMINI), cmd)
+                val resp = GeminiClient.ask(Prefs.get(this@MainActivity, Prefs.KEY_GEMINI), cmd, prevHistory)
                 val result = DeviceController.execute(this@MainActivity, resp.action, resp.target)
                 binding.tvStatus.text = "Done: ${resp.action}"
                 if (result.isNotBlank()) result else resp.reply
