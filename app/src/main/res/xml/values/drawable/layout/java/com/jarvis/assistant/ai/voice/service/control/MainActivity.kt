@@ -111,7 +111,7 @@ class MainActivity : AppCompatActivity() {
         val wake = "Namaste! Aapka swagat hai Krishna Jarvis Official mein. Bataiye, main aapki kya madad kar sakta hoon?"
         binding.tvTranscript.text = "JARVIS: $wake"
         if (Prefs.get(this, "perms_confirmed") != "1") binding.root.post { showPermWizard() }
-        else lifecycleScope.launch { delay(500); speakNow(wake) }
+        else if (Prefs.get(this, Prefs.KEY_GEMINI).isNotBlank()) lifecycleScope.launch { delay(500); speakNow(wake) }
     }
 
     override fun onResume() { super.onResume(); refreshPerms(); if (permDialog?.isShowing == true) renderPermCards() }
@@ -289,7 +289,7 @@ class MainActivity : AppCompatActivity() {
         } catch (_: Exception) {}
     }
 
-    private fun startListening() { if (!hasPerm(Manifest.permission.RECORD_AUDIO)) { showPermWizard(); return }; continuousListening = true; setGlow(true); binding.tvStatus.text = "Sun raha hoon..."; binding.tvStatus.setTextColor(Color.parseColor("#16A34A")); lifecycleScope.launch { speakNow("Main sun raha hoon!"); listenOnce() } }
+    private fun startListening() { if (Prefs.get(this, Prefs.KEY_GEMINI).isBlank()) { Toast.makeText(this, "Pehle Settings mein Gemini API Key daalein!", Toast.LENGTH_SHORT).show(); startActivity(Intent(this, SettingsActivity::class.java)); return }; if (!hasPerm(Manifest.permission.RECORD_AUDIO)) { showPermWizard(); return }; continuousListening = true; setGlow(true); binding.tvStatus.text = "Sun raha hoon..."; binding.tvStatus.setTextColor(Color.parseColor("#16A34A")); lifecycleScope.launch { speakNow("Main sun raha hoon!"); listenOnce() } }
     private fun stopListening() { continuousListening = false; setGlow(false); muteBeep(false); speechRecognizer?.destroy(); speechRecognizer = null; binding.tvStatus.text = "OFF"; binding.tvStatus.setTextColor(Color.parseColor("#DC2626")) }
 
     private fun listenOnce() {
