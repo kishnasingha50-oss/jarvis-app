@@ -1,213 +1,155 @@
 <?xml version="1.0" encoding="utf-8"?>
-<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#EEF5FF"
-    android:fillViewport="true">
+    android:background="#E8F2FF">
+
+    <ImageView
+        android:id="@+id/ivAvatar"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:contentDescription="Jarvis 3D AI Assistant"
+        android:scaleType="centerCrop"
+        android:src="@drawable/jarvis_girl" />
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:gravity="center_horizontal"
+        android:layout_gravity="top"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:padding="16dp">
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Jarvis"
+                android:textColor="#0F172A"
+                android:textSize="26sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/tvStatus"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Ready • Start dabakar bolein"
+                android:textColor="#1D4ED8"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/tvPermStatus"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:background="#CCFFFFFF"
+            android:paddingHorizontal="10dp"
+            android:paddingVertical="4dp"
+            android:text="Mic: --"
+            android:textColor="#334155"
+            android:textSize="10sp" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom"
+        android:background="#DDF8FAFC"
         android:orientation="vertical"
-        android:padding="20dp">
+        android:padding="12dp">
+
+        <TextView
+            android:id="@+id/tvTranscript"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="@drawable/bg_card"
+            android:backgroundTint="#F2FFFFFF"
+            android:elevation="2dp"
+            android:maxLines="3"
+            android:padding="10dp"
+            android:text="Sabko dhanyawaad Krishna ka Jarvis app download karne ke liye! Aap is app mein sab kuch kar sakte hain."
+            android:textColor="#0F172A"
+            android:textSize="13sp" />
+
+        <RadioGroup
+            android:id="@+id/rgVoice"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:gravity="center"
+            android:orientation="horizontal">
+
+            <RadioButton
+                android:id="@+id/rbFemale"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:checked="true"
+                android:text="Ladki (3)"
+                android:textColor="#DB2777"
+                android:textSize="12sp" />
+
+            <RadioButton
+                android:id="@+id/rbMale"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="18dp"
+                android:text="Ladka (2)"
+                android:textColor="#2563EB"
+                android:textSize="12sp" />
+        </RadioGroup>
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
             android:gravity="center_vertical"
             android:orientation="horizontal">
-
-            <LinearLayout
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:orientation="vertical">
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="Namaste, dost"
-                    android:textColor="#475569"
-                    android:textSize="13sp" />
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="Jarvis"
-                    android:textColor="#0F172A"
-                    android:textSize="28sp"
-                    android:textStyle="bold" />
-
-                <TextView
-                    android:id="@+id/tvStatus"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="2dp"
-                    android:text="Ready • Start dabakar bolein"
-                    android:textColor="#2563EB"
-                    android:textSize="13sp" />
-            </LinearLayout>
 
             <Button
                 android:id="@+id/btnSettings"
                 style="@style/Widget.Material3.Button.OutlinedButton"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="API Key"
-                android:textColor="#1D4ED8" />
-        </LinearLayout>
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="28dp"
-            android:gravity="center"
-            android:orientation="vertical">
-
-            <FrameLayout
-                android:layout_width="180dp"
-                android:layout_height="180dp"
-                android:background="@drawable/bg_mic_circle"
-                android:backgroundTint="#FDE68A"
-                android:padding="14dp">
-
-                <ImageButton
-                    android:id="@+id/btnMic"
-                    android:layout_width="match_parent"
-                    android:layout_height="match_parent"
-                    android:background="@drawable/bg_mic_circle"
-                    android:backgroundTint="#F59E0B"
-                    android:contentDescription="Start Jarvis"
-                    android:padding="42dp"
-                    android:scaleType="fitCenter"
-                    android:src="@android:drawable/ic_media_play"
-                    android:tint="#FFFFFF" />
-            </FrameLayout>
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                android:text="Ek baar START dabayein • Phir seedha bolein"
-                android:textColor="#334155"
-                android:textSize="13sp"
-                android:textStyle="bold" />
-        </LinearLayout>
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="22dp"
-            android:background="@drawable/bg_card"
-            android:backgroundTint="#FFFFFF"
-            android:elevation="2dp"
-            android:orientation="vertical"
-            android:padding="16dp">
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="Jarvis ki Awaaz"
-                android:textColor="#2563EB"
-                android:textSize="13sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:id="@+id/tvTranscript"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:text="Haan, main abhi dekh pa rahi hoon aapko! Mujhe Krishna ne bahut dimaag se aur bahut mehnat karke banaya hai."
-                android:textColor="#0F172A"
-                android:textSize="15sp" />
-        </LinearLayout>
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="14dp"
-            android:background="@drawable/bg_card"
-            android:backgroundTint="#FFFFFF"
-            android:elevation="2dp"
-            android:gravity="center_vertical"
-            android:orientation="horizontal"
-            android:padding="14dp">
-
-            <TextView
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:text="5 In-Built Voices"
-                android:textColor="#0F172A"
-                android:textSize="14sp"
-                android:textStyle="bold" />
+                android:text="API Key"
+                android:textColor="#1D4ED8"
+                android:textSize="12sp" />
 
-            <RadioGroup
-                android:id="@+id/rgVoice"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal">
-
-                <RadioButton
-                    android:id="@+id/rbFemale"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:checked="true"
-                    android:text="Ladki (3)"
-                    android:textColor="#DB2777" />
-
-                <RadioButton
-                    android:id="@+id/rbMale"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="10dp"
-                    android:text="Ladka (2)"
-                    android:textColor="#2563EB" />
-            </RadioGroup>
-        </LinearLayout>
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="14dp"
-            android:background="@drawable/bg_card"
-            android:backgroundTint="#FFFFFF"
-            android:elevation="2dp"
-            android:orientation="vertical"
-            android:padding="14dp">
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="Mobile Control Permissions"
-                android:textColor="#0F172A"
-                android:textSize="14sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:id="@+id/tvPermStatus"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="6dp"
-                android:text="Mic: --  |  Overlay: --  |  Control: --"
-                android:textColor="#475569"
-                android:textSize="13sp" />
+            <ImageButton
+                android:id="@+id/btnMic"
+                android:layout_width="68dp"
+                android:layout_height="68dp"
+                android:layout_marginHorizontal="10dp"
+                android:background="@drawable/bg_mic_circle"
+                android:backgroundTint="#F59E0B"
+                android:contentDescription="Start Jarvis"
+                android:elevation="4dp"
+                android:padding="18dp"
+                android:scaleType="fitCenter"
+                android:src="@android:drawable/ic_media_play"
+                android:tint="#FFFFFF" />
 
             <Button
                 android:id="@+id/btnGrantPermissions"
-                android:layout_width="match_parent"
+                style="@style/Widget.Material3.Button.OutlinedButton"
+                android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="10dp"
-                android:backgroundTint="#2563EB"
-                android:text="Poora Permission Dein"
-                android:textColor="#FFFFFF" />
+                android:layout_weight="1"
+                android:text="Permissions"
+                android:textColor="#0F172A"
+                android:textSize="11sp" />
         </LinearLayout>
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="14dp"
+            android:layout_marginTop="6dp"
             android:gravity="center_vertical"
             android:orientation="horizontal">
 
@@ -219,18 +161,20 @@
                 android:background="@drawable/bg_card"
                 android:backgroundTint="#FFFFFF"
                 android:hint="Likhein (e.g. YouTube kholo)"
-                android:padding="12dp"
+                android:padding="10dp"
                 android:textColor="#0F172A"
-                android:textColorHint="#64748B" />
+                android:textColorHint="#64748B"
+                android:textSize="13sp" />
 
             <Button
                 android:id="@+id/btnSend"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="8dp"
+                android:layout_marginStart="6dp"
                 android:backgroundTint="#0F172A"
                 android:text="Send"
-                android:textColor="#FFFFFF" />
+                android:textColor="#FFFFFF"
+                android:textSize="12sp" />
         </LinearLayout>
     </LinearLayout>
-</ScrollView>
+</FrameLayout>
