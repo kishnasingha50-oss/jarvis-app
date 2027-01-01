@@ -59,6 +59,7 @@ class MainActivity : AppCompatActivity() {
         tts = ElevenLabsTts(this)
         audioManager = getSystemService(Context.AUDIO_SERVICE) as AudioManager
 
+        // Cinematic wake-up eyelid blink + breathing/floating 3D girl animation
         playWakeUpEyelidIntro()
 
         val savedVoice = Prefs.get(this, Prefs.KEY_GENDER, "female_1")
@@ -77,6 +78,14 @@ class MainActivity : AppCompatActivity() {
         lifecycleScope.launch {
             delay(900)
             speakNow(wakeSpeech)
+        }
+
+        // Top-left 3-line Menu button (☰): opens API Key, Permissions, Voices & About
+        binding.btnMenu.setOnClickListener { showMainMenu() }
+
+        // Top-right Lightning ⚡ 1 Energy badge
+        binding.btnEnergy.setOnClickListener {
+            Toast.makeText(this, "Jarvis Energy: 1 • Sab tayyar hai!", Toast.LENGTH_SHORT).show()
         }
 
         binding.btnSettings.setOnClickListener {
@@ -100,6 +109,30 @@ class MainActivity : AppCompatActivity() {
                 handleCommand(text)
             }
         }
+    }
+
+    private fun showMainMenu() {
+        val options = arrayOf(
+            "🔑 API Key Setting",
+            "🛡️ Permissions Allow Karein",
+            "👧 Ladki ki Awaaz (3 AI)",
+            "👦 Ladke ki Awaaz (2 AI)",
+            "ℹ️ Jarvis ke baare mein"
+        )
+        AlertDialog.Builder(this)
+            .setTitle("Jarvis Menu")
+            .setItems(options) { _, which ->
+                when (which) {
+                    0 -> startActivity(Intent(this, SettingsActivity::class.java))
+                    1 -> requestAllPermissions()
+                    2 -> showVoicePicker(isFemale = true)
+                    3 -> showVoicePicker(isFemale = false)
+                    4 -> lifecycleScope.launch {
+                        speakNow("Mujhe Krishna ne banaya hai. Unhone bahut dimaag se aur bahut mehnat karke mujhe banaya hai.")
+                    }
+                }
+            }
+            .show()
     }
 
     private fun playWakeUpEyelidIntro() {
