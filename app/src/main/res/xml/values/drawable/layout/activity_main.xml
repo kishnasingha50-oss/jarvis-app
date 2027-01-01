@@ -2,12 +2,13 @@
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/bg_dark"
+    android:background="#EEF5FF"
     android:fillViewport="true">
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:gravity="center_horizontal"
         android:orientation="vertical"
         android:padding="20dp">
 
@@ -26,17 +27,25 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="J.A.R.V.I.S"
-                    android:textColor="@color/accent_cyan"
-                    android:textSize="26sp"
+                    android:text="Namaste, dost"
+                    android:textColor="#475569"
+                    android:textSize="13sp" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Jarvis"
+                    android:textColor="#0F172A"
+                    android:textSize="28sp"
                     android:textStyle="bold" />
 
                 <TextView
                     android:id="@+id/tvStatus"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Ready • Tap mic and speak"
-                    android:textColor="@color/text_secondary"
+                    android:layout_marginTop="2dp"
+                    android:text="Ready • Start dabakar bolein"
+                    android:textColor="#2563EB"
                     android:textSize="13sp" />
             </LinearLayout>
 
@@ -45,15 +54,82 @@
                 style="@style/Widget.Material3.Button.OutlinedButton"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="API Settings"
-                android:textColor="@color/accent_cyan" />
+                android:text="API Key"
+                android:textColor="#1D4ED8" />
         </LinearLayout>
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="18dp"
+            android:layout_marginTop="28dp"
+            android:gravity="center"
+            android:orientation="vertical">
+
+            <FrameLayout
+                android:layout_width="180dp"
+                android:layout_height="180dp"
+                android:background="@drawable/bg_mic_circle"
+                android:backgroundTint="#FDE68A"
+                android:padding="14dp">
+
+                <ImageButton
+                    android:id="@+id/btnMic"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:background="@drawable/bg_mic_circle"
+                    android:backgroundTint="#F59E0B"
+                    android:contentDescription="Start Jarvis"
+                    android:padding="42dp"
+                    android:scaleType="fitCenter"
+                    android:src="@android:drawable/ic_media_play"
+                    android:tint="#FFFFFF" />
+            </FrameLayout>
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:text="Ek baar START dabayein • Phir seedha bolein"
+                android:textColor="#334155"
+                android:textSize="13sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="22dp"
             android:background="@drawable/bg_card"
+            android:backgroundTint="#FFFFFF"
+            android:elevation="2dp"
+            android:orientation="vertical"
+            android:padding="16dp">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Jarvis ki Awaaz"
+                android:textColor="#2563EB"
+                android:textSize="13sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/tvTranscript"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:text="Haan, main abhi dekh pa rahi hoon aapko! Mujhe Krishna ne bahut dimaag se aur bahut mehnat karke banaya hai."
+                android:textColor="#0F172A"
+                android:textSize="15sp" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:background="@drawable/bg_card"
+            android:backgroundTint="#FFFFFF"
+            android:elevation="2dp"
             android:gravity="center_vertical"
             android:orientation="horizontal"
             android:padding="14dp">
@@ -62,9 +138,10 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:text="Active Voice (ElevenLabs / TTS)"
-                android:textColor="@color/text_primary"
-                android:textSize="14sp" />
+                android:text="5 In-Built Voices"
+                android:textColor="#0F172A"
+                android:textSize="14sp"
+                android:textStyle="bold" />
 
             <RadioGroup
                 android:id="@+id/rgVoice"
@@ -77,16 +154,16 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:checked="true"
-                    android:text="Female"
-                    android:textColor="@color/accent_pink" />
+                    android:text="Ladki (3)"
+                    android:textColor="#DB2777" />
 
                 <RadioButton
                     android:id="@+id/rbMale"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginStart="10dp"
-                    android:text="Male"
-                    android:textColor="@color/accent_cyan" />
+                    android:text="Ladka (2)"
+                    android:textColor="#2563EB" />
             </RadioGroup>
         </LinearLayout>
 
@@ -95,15 +172,17 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="14dp"
             android:background="@drawable/bg_card"
+            android:backgroundTint="#FFFFFF"
+            android:elevation="2dp"
             android:orientation="vertical"
             android:padding="14dp">
 
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Permissions"
-                android:textColor="@color/text_primary"
-                android:textSize="15sp"
+                android:text="Mobile Control Permissions"
+                android:textColor="#0F172A"
+                android:textSize="14sp"
                 android:textStyle="bold" />
 
             <TextView
@@ -112,7 +191,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="6dp"
                 android:text="Mic: --  |  Overlay: --  |  Control: --"
-                android:textColor="@color/text_secondary"
+                android:textColor="#475569"
                 android:textSize="13sp" />
 
             <Button
@@ -120,40 +199,15 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="10dp"
-                android:text="Allow All Permissions" />
+                android:backgroundTint="#2563EB"
+                android:text="Poora Permission Dein"
+                android:textColor="#FFFFFF" />
         </LinearLayout>
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="28dp"
-            android:gravity="center"
-            android:orientation="vertical">
-
-            <ImageButton
-                android:id="@+id/btnMic"
-                android:layout_width="124dp"
-                android:layout_height="124dp"
-                android:background="@drawable/bg_mic_circle"
-                android:contentDescription="Speak to Jarvis"
-                android:padding="32dp"
-                android:scaleType="fitCenter"
-                android:src="@android:drawable/ic_btn_speak_now"
-                android:tint="#FFFFFF" />
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="10dp"
-                android:text="Tap &amp; Speak in Hindi / English"
-                android:textColor="@color/text_secondary"
-                android:textSize="13sp" />
-        </LinearLayout>
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="20dp"
+            android:layout_marginTop="14dp"
             android:gravity="center_vertical"
             android:orientation="horizontal">
 
@@ -163,43 +217,20 @@
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:background="@drawable/bg_card"
-                android:hint="Type command (e.g. YouTube kholo)"
+                android:backgroundTint="#FFFFFF"
+                android:hint="Likhein (e.g. YouTube kholo)"
                 android:padding="12dp"
-                android:textColor="@color/text_primary"
-                android:textColorHint="@color/text_secondary" />
+                android:textColor="#0F172A"
+                android:textColorHint="#64748B" />
 
             <Button
                 android:id="@+id/btnSend"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="8dp"
-                android:text="Send" />
-        </LinearLayout>
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
-            android:background="@drawable/bg_card"
-            android:orientation="vertical"
-            android:padding="14dp">
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="Last Command &amp; Reply"
-                android:textColor="@color/accent_cyan"
-                android:textSize="13sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:id="@+id/tvTranscript"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:text="You: —\n\nJarvis: Namaste! Mujhe Krishna ne banaya hai. API Settings mein apni Google Gemini API Key aur ElevenLabs Key daalkar shuru karein."
-                android:textColor="@color/text_primary"
-                android:textSize="14sp" />
+                android:backgroundTint="#0F172A"
+                android:text="Send"
+                android:textColor="#FFFFFF" />
         </LinearLayout>
     </LinearLayout>
 </ScrollView>
