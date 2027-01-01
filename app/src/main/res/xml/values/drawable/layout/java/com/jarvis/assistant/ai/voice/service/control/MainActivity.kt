@@ -1,9 +1,12 @@
 package com.jarvis.assistant
 
 import android.Manifest
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.media.AudioManager
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.speech.RecognitionListener
@@ -28,7 +31,11 @@ class MainActivity : AppCompatActivity() {
     private lateinit var tts: ElevenLabsTts
     private var speechRecognizer: SpeechRecognizer? = null
     private var continuousListening = false
+    private var isSpeaking = false
     private var announcedAllPermissions = false
+    private lateinit var audioManager: AudioManager
+    private var savedNotifVol = -1
+    private var savedSystemVol = -1
 
     private val permLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
@@ -39,6 +46,7 @@ class MainActivity : AppCompatActivity() {
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
         tts = ElevenLabsTts(this)
+        audioManager = getSystemService(Context.AUDIO_SERVICE) as AudioManager
 
         val savedVoice = Prefs.get(this, Prefs.KEY_GENDER, "female_1")
         if (savedVoice.startsWith("male")) {
@@ -50,12 +58,12 @@ class MainActivity : AppCompatActivity() {
         binding.rbFemale.setOnClickListener { showVoicePicker(isFemale = true) }
         binding.rbMale.setOnClickListener { showVoicePicker(isFemale = false) }
 
-        binding.tvTranscript.text =
-            "Jarvis: Haan, main abhi dekh pa rahi hoon aapko! Mujhe Krishna ne bahut dimaag se aur bahut mehnat karke banaya hai."
+        val welcome = "Sabko dhanyawaad Krishna ka Jarvis app download karne ke liye! Aap is app mein sab kuch kar sakte hain."
+        binding.tvTranscript.text = "Jarvis: $welcome"
 
         lifecycleScope.launch {
-            delay(800)
-            speakNow("Haan, main abhi dekh pa rahi hoon aapko. Mujhe Krishna ne banaya hai. Unhone bahut dimaag se aur bahut mehnat karke mujhe banaya hai.")
+            delay(500)
+            speakNow(welcome)
         }
 
         binding.btnSettings.setOnClickListener {
@@ -86,6 +94,27 @@ class MainActivity : AppCompatActivity() {
         refreshPermissionsUi()
     }
 
+    private fun muteBeep(mute: Boolean) {
+        try {
+            if (mute) {
+                if (savedNotifVol < 0) savedNotifVol = audioManager.getStreamVolume(AudioManager.STREAM_NOTIFICATION)
+                if (savedSystemVol < 0) savedSystemVol = audioManager.getStreamVolume(AudioManager.STREAM_SYSTEM)
+                audioManager.setStreamVolume(AudioManager.STREAM_NOTIFICATION, 0, 0)
+                audioManager.setStreamVolume(AudioManager.STREAM_SYSTEM, 0, 0)
+            } else {
+                if (savedNotifVol >= 0) {
+                    audioManager.setStreamVolume(AudioManager.STREAM_NOTIFICATION, savedNotifVol, 0)
+                    savedNotifVol = -1
+                }
+                if (savedSystemVol >= 0) {
+                    audioManager.setStreamVolume(AudioManager.STREAM_SYSTEM, savedSystemVol, 0)
+                    savedSystemVol = -1
+                }
+            }
+        } catch (_: Exception) {
+        }
+    }
+
     private fun showVoicePicker(isFemale: Boolean) {
         val presets = ElevenLabsTts.BUILT_IN_VOICES.filter { it.isFemale == isFemale }
         val labels = presets.map { it.label }.toTypedArray()
@@ -105,12 +134,14 @@ class MainActivity : AppCompatActivity() {
     private fun refreshPermissionsUi() {
         val micOk = ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) ==
             PackageManager.PERMISSION_GRANTED
+        val callOk = ContextCompat.checkSelfPermission(this, Manifest.permission.CALL_PHONE) ==
+            PackageManager.PERMISSION_GRANTED
         val overlayOk = Settings.canDrawOverlays(this)
         val accessOk = JarvisAccessibilityService.instance != null
         binding.tvPermStatus.text =
-            "Mic: ${if (micOk) "ON" else "OFF"}  |  Overlay: ${if (overlayOk) "ON" else "OFF"}  |  Control: ${if (accessOk) "ON" else "OFF"}"
+            "Mic: ${if (micOk) "ON" else "OFF"} | Call: ${if (callOk) "ON" else "OFF"} | Overlay: ${if (overlayOk) "ON" else "OFF"} | Control: ${if (accessOk) "ON" else "OFF"}"
 
-        if (micOk && overlayOk && accessOk && !announcedAllPermissions) {
+        if (micOk && callOk && overlayOk && accessOk && !announcedAllPermissions) {
             announcedAllPermissions = true
             lifecycleScope.launch {
                 speakNow("Bahut accha, aapne poora permission de diya hai. Ab main sab kuch kar sakti hoon.")
@@ -119,44 +150,61 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun requestAllPermissions() {
-        permLauncher.launch(arrayOf(Manifest.permission.RECORD_AUDIO, Manifest.permission.CALL_PHONE))
-        if (!Settings.canDrawOverlays(this)) {
+        val perms = mutableListOf(Manifest.permission.RECORD_AUDIO, Manifest.permission.CALL_PHONE)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            perms.add(Manifest.permission.ANSWER_PHONE_CALLS)
+        }
+        val micOk = ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) ==
+            PackageManager.PERMISSION_GRANTED
+        val callOk = ContextCompat.checkSelfPermission(this, Manifest.permission.CALL_PHONE) ==
+            PackageManager.PERMISSION_GRANTED
+
+        if (!micOk || !callOk) {
+            lifecycleScope.launch { speakNow("Pehle Mic aur Call ka permission Allow karein.") }
+            permLauncher.launch(perms.toTypedArray())
+        } else if (!Settings.canDrawOverlays(this)) {
+            lifecycleScope.launch { speakNow("Ab Display over other apps ko ON karein.") }
             startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
-            Toast.makeText(this, "Please allow Display Over Other Apps", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "Display Over Other Apps ON karein", Toast.LENGTH_SHORT).show()
         } else if (JarvisAccessibilityService.instance == null) {
+            lifecycleScope.launch { speakNow("Aakhiri step: Accessibility mein Jarvis Phone Control ko ON karein.") }
             startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
-            Toast.makeText(this, "Turn ON 'Jarvis Phone Control' in Accessibility", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, "Accessibility mein 'Jarvis Phone Control' ON karein", Toast.LENGTH_LONG).show()
+        } else {
+            lifecycleScope.launch { speakNow("Sabhi permissions pehle se ON hain!") }
         }
     }
 
     private fun startHandsFree() {
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-            permLauncher.launch(arrayOf(Manifest.permission.RECORD_AUDIO))
+            requestAllPermissions()
             return
         }
         continuousListening = true
-        binding.tvStatus.text = "ON • Jarvis sun raha hai... (Band karne ko dubara dabaein)"
+        binding.tvStatus.text = "ON • Speed Listening..."
         lifecycleScope.launch {
-            speakNow("Start ho gaya. Ab boliye, main sun rahi hoon.")
-            delay(1800)
+            speakNow("Start ho gaya, boliye.")
+            delay(1100)
             listenOnce()
         }
     }
 
     private fun stopHandsFree() {
         continuousListening = false
+        muteBeep(false)
         speechRecognizer?.destroy()
         speechRecognizer = null
-        binding.tvStatus.text = "Band hai • Start karne ke liye dabaein"
+        binding.tvStatus.text = "Band hai • Start karne ko dabaein"
     }
 
     private fun listenOnce() {
-        if (!continuousListening) return
+        if (!continuousListening || isSpeaking) return
         if (!SpeechRecognizer.isRecognitionAvailable(this)) {
-            binding.tvStatus.text = "Is phone mein voice recognition available nahi hai."
+            binding.tvStatus.text = "Voice recognition available nahi hai."
             return
         }
         runOnUiThread {
+            muteBeep(true)
             speechRecognizer?.destroy()
             speechRecognizer = SpeechRecognizer.createSpeechRecognizer(this).apply {
                 setRecognitionListener(object : RecognitionListener {
@@ -167,12 +215,12 @@ class MainActivity : AppCompatActivity() {
                     override fun onRmsChanged(rmsdB: Float) {}
                     override fun onBufferReceived(buffer: ByteArray?) {}
                     override fun onEndOfSpeech() {
-                        binding.tvStatus.text = "Soch rahi hoon..."
+                        binding.tvStatus.text = "Jawab la rahi hoon..."
                     }
                     override fun onError(error: Int) {
-                        if (continuousListening) {
+                        if (continuousListening && !isSpeaking) {
                             lifecycleScope.launch {
-                                delay(700)
+                                delay(250)
                                 listenOnce()
                             }
                         }
@@ -182,9 +230,9 @@ class MainActivity : AppCompatActivity() {
                             ?.firstOrNull().orEmpty()
                         if (spoken.isNotBlank()) {
                             handleCommand(spoken)
-                        } else if (continuousListening) {
+                        } else if (continuousListening && !isSpeaking) {
                             lifecycleScope.launch {
-                                delay(600)
+                                delay(200)
                                 listenOnce()
                             }
                         }
@@ -196,6 +244,9 @@ class MainActivity : AppCompatActivity() {
             val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
                 putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
                 putExtra(RecognizerIntent.EXTRA_LANGUAGE, "hi-IN")
+                putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+                putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 900L)
+                putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 700L)
             }
             speechRecognizer?.startListening(intent)
         }
@@ -214,27 +265,25 @@ class MainActivity : AppCompatActivity() {
             speakNow(resp.reply)
 
             if (continuousListening) {
-                delay(2200)
+                delay(1200)
                 listenOnce()
             } else {
-                binding.tvStatus.text = "Ready • Start karne ke liye dabaein"
+                binding.tvStatus.text = "Ready • Start dabakar bolein"
             }
         }
     }
 
     private suspend fun speakNow(text: String) {
+        isSpeaking = true
+        muteBeep(false)
         val voicePreset = Prefs.get(this@MainActivity, Prefs.KEY_GENDER, "female_1")
-        val elevenKey = Prefs.get(this@MainActivity, Prefs.KEY_ELEVEN)
-        val voiceId = if (voicePreset.startsWith("female")) {
-            Prefs.get(this@MainActivity, Prefs.KEY_VOICE_FEMALE)
-        } else {
-            Prefs.get(this@MainActivity, Prefs.KEY_VOICE_MALE)
-        }
-        tts.speak(text, elevenKey, voiceId, voicePreset)
+        tts.speak(text, "", "", voicePreset)
+        isSpeaking = false
     }
 
     override fun onDestroy() {
         continuousListening = false
+        muteBeep(false)
         speechRecognizer?.destroy()
         tts.release()
         super.onDestroy()
