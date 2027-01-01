@@ -4,9 +4,12 @@ import android.Manifest
 import android.animation.ObjectAnimator
 import android.animation.PropertyValuesHolder
 import android.animation.ValueAnimator
+import android.app.AppOpsManager
 import android.app.Dialog
+import android.app.usage.UsageStatsManager
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.Typeface
@@ -15,9 +18,11 @@ import android.graphics.drawable.GradientDrawable
 import android.view.ViewOutlineProvider
 import android.media.AudioManager
 import android.net.Uri
+import android.os.BatteryManager
 import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
+import android.os.Process
 import android.provider.Settings
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
@@ -43,6 +48,9 @@ import com.jarvis.assistant.service.JarvisAccessibilityService
 import com.jarvis.assistant.voice.ElevenLabsTts
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 class MainActivity : AppCompatActivity() {
     private lateinit var binding: ActivityMainBinding
@@ -91,7 +99,7 @@ class MainActivity : AppCompatActivity() {
         }
         binding.navVoice.setOnClickListener { pickAllVoices() }
         binding.navSettings.setOnClickListener { startActivity(Intent(this, SettingsActivity::class.java)) }
-        val wake = "Ruko, main abhi neend se uthi hoon... Pehle sab permissions allow kar do!"
+        val wake = "Namaste! Aapka swagat hai Krishna Jarvis Official mein. Bataiye, main aapki kya madad kar sakta hoon?"
         binding.tvTranscript.text = "JARVIS: $wake"
         if (Prefs.get(this, "perms_confirmed") != "1") binding.root.post { showPermWizard() }
         else lifecycleScope.launch { delay(500); speakNow(wake) }
@@ -228,23 +236,17 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun setupCircleAvatar() {
-        val root = binding.root as FrameLayout
-        val sz = dp(228)
-        val bm = dp(115)
+        val root = binding.root as FrameLayout; val sz = dp(228); val bm = dp(115)
         fun mkRing(col: String, extra: Int) = View(this).apply {
             background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.parseColor(col)); setStroke(dp(2), Color.parseColor("#60A5FA")) }
-            layoutParams = FrameLayout.LayoutParams(sz + dp(extra), sz + dp(extra), Gravity.CENTER).apply { bottomMargin = bm }
-            alpha = 0.35f
+            layoutParams = FrameLayout.LayoutParams(sz + dp(extra), sz + dp(extra), Gravity.CENTER).apply { bottomMargin = bm }; alpha = 0.35f
         }
         wave1 = mkRing("#3360A5FA", 30); wave2 = mkRing("#223B82F6", 70)
         root.addView(wave2, 0); root.addView(wave1, 1)
         binding.ivAvatar.apply {
             layoutParams = FrameLayout.LayoutParams(sz, sz, Gravity.CENTER).apply { bottomMargin = bm }
-            scaleType = android.widget.ImageView.ScaleType.CENTER_CROP
-            elevation = dp(10).toFloat()
-            outlineProvider = object : ViewOutlineProvider() {
-                override fun getOutline(v: View, o: Outline) { o.setOval(0, 0, v.width, v.height) }
-            }
+            scaleType = android.widget.ImageView.ScaleType.CENTER_CROP; elevation = dp(10).toFloat()
+            outlineProvider = object : ViewOutlineProvider() { override fun getOutline(v: View, o: Outline) { o.setOval(0, 0, v.width, v.height) } }
             clipToOutline = true
         }
         startFloat(1f, 0f)
@@ -272,9 +274,9 @@ class MainActivity : AppCompatActivity() {
 
     private fun muteBeep(mute: Boolean) {
         try {
-        if (mute) { if (savedNotifVol < 0) savedNotifVol = audioManager.getStreamVolume(AudioManager.STREAM_NOTIFICATION); if (savedSystemVol < 0) savedSystemVol = audioManager.getStreamVolume(AudioManager.STREAM_SYSTEM); audioManager.setStreamVolume(AudioManager.STREAM_NOTIFICATION, 0, 0); audioManager.setStreamVolume(AudioManager.STREAM_SYSTEM, 0, 0) }
-        else { if (savedNotifVol >= 0) { audioManager.setStreamVolume(AudioManager.STREAM_NOTIFICATION, savedNotifVol, 0); savedNotifVol = -1 }; if (savedSystemVol >= 0) { audioManager.setStreamVolume(AudioManager.STREAM_SYSTEM, savedSystemVol, 0); savedSystemVol = -1 } }
-    } catch (_: Exception) {}
+            if (mute) { if (savedNotifVol < 0) savedNotifVol = audioManager.getStreamVolume(AudioManager.STREAM_NOTIFICATION); if (savedSystemVol < 0) savedSystemVol = audioManager.getStreamVolume(AudioManager.STREAM_SYSTEM); audioManager.setStreamVolume(AudioManager.STREAM_NOTIFICATION, 0, 0); audioManager.setStreamVolume(AudioManager.STREAM_SYSTEM, 0, 0) }
+            else { if (savedNotifVol >= 0) { audioManager.setStreamVolume(AudioManager.STREAM_NOTIFICATION, savedNotifVol, 0); savedNotifVol = -1 }; if (savedSystemVol >= 0) { audioManager.setStreamVolume(AudioManager.STREAM_SYSTEM, savedSystemVol, 0); savedSystemVol = -1 } }
+        } catch (_: Exception) {}
     }
 
     private fun startListening() { if (!hasPerm(Manifest.permission.RECORD_AUDIO)) { showPermWizard(); return }; continuousListening = true; setGlow(true); binding.tvStatus.text = "Sun raha hoon..."; binding.tvStatus.setTextColor(Color.parseColor("#16A34A")); lifecycleScope.launch { speakNow("Main sun raha hoon!"); listenOnce() } }
@@ -301,16 +303,62 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun localStatusReply(cmd: String): String? {
+        val c = cmd.lowercase()
+        if (c.contains("battery") || c.contains("बैटरी") || c.contains("charge")) {
+            val i = registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+            val lvl = i?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
+            val scl = i?.getIntExtra(BatteryManager.EXTRA_SCALE, -1) ?: -1
+            val pct = if (lvl >= 0 && scl > 0) (lvl * 100) / scl else 0
+            val ch = i?.getIntExtra(BatteryManager.EXTRA_STATUS, -1) == BatteryManager.BATTERY_STATUS_CHARGING
+            return "Abhi tumhare mobile ki battery $pct percent hai" + if (ch) " aur charge ho rahi hai." else "."
+        }
+        if (c.contains("time") || c.contains("samay") || c.contains("baje") || c.contains("टाइम") || c.contains("समय") || c.contains("date") || c.contains("tarikh")) {
+            val t = SimpleDateFormat("h:mm a", Locale.ENGLISH).format(Date())
+            val d = SimpleDateFormat("d MMMM yyyy", Locale.ENGLISH).format(Date())
+            return "Abhi samay $t ho raha hai aur aaj $d hai."
+        }
+        if (c.contains("usage") || c.contains("percent") || c.contains("khel") || c.contains("favorite") || c.contains("favourite") || c.contains("खेल") || c.contains("फेवरेट") || c.contains("परसेंट")) {
+            val ops = getSystemService(Context.APP_OPS_SERVICE) as AppOpsManager
+            val mode = if (Build.VERSION.SDK_INT >= 29) ops.unsafeCheckOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), packageName)
+            else ops.checkOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), packageName)
+            if (mode != AppOpsManager.MODE_ALLOWED) {
+                startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
+                return "App usage dekhne ke liye settings mein Krishna Jarvis AI ko Usage Access allow kar do."
+            }
+            val usm = getSystemService(Context.USAGE_STATS_SERVICE) as UsageStatsManager
+            val now = System.currentTimeMillis()
+            val stats = usm.queryUsageStats(UsageStatsManager.INTERVAL_DAILY, now - 86400000L, now)
+                .filter { it.totalTimeInForeground > 60000L && it.packageName != packageName }
+                .sortedByDescending { it.totalTimeInForeground }.take(4)
+            val total = stats.sumOf { it.totalTimeInForeground }.coerceAtLeast(1L)
+            if (stats.isEmpty()) return "Aaj ka koi app usage data abhi nahi mila."
+            val pm = packageManager
+            val summary = stats.joinToString(", ") {
+                val nm = try { pm.getApplicationLabel(pm.getApplicationInfo(it.packageName, 0)).toString() } catch (_: Exception) { it.packageName.substringAfterLast('.') }
+                "$nm ${(it.totalTimeInForeground * 100 / total)} percent"
+            }
+            return "Aaj tumne sabse zyada ye apps use kiye hain: $summary."
+        }
+        return null
+    }
+
     private fun runCommand(cmd: String) {
         enterChatMode(); binding.tvStatus.text = "Soch rahi hoon..."
         history.add("YOU: $cmd"); if (history.size > 6) history.removeAt(0)
         binding.tvTranscript.text = history.joinToString("\n\n") + "\n\nJARVIS: ..."
         lifecycleScope.launch {
-            val resp = GeminiClient.ask(Prefs.get(this@MainActivity, Prefs.KEY_GEMINI), cmd)
-            val result = DeviceController.execute(this@MainActivity, resp.action, resp.target)
-            val reply = if (result.isNotBlank()) result else resp.reply
+            val local = localStatusReply(cmd)
+            val reply = if (local != null) {
+                binding.tvStatus.text = "Done: info"; local
+            } else {
+                val resp = GeminiClient.ask(Prefs.get(this@MainActivity, Prefs.KEY_GEMINI), cmd)
+                val result = DeviceController.execute(this@MainActivity, resp.action, resp.target)
+                binding.tvStatus.text = "Done: ${resp.action}"
+                if (result.isNotBlank()) result else resp.reply
+            }
             history.add("JARVIS: $reply"); Prefs.put(this@MainActivity, "chat_logs", history.joinToString("\n\n"))
-            binding.tvTranscript.text = history.joinToString("\n\n"); binding.tvStatus.text = "Done: ${resp.action}"
+            binding.tvTranscript.text = history.joinToString("\n\n")
             speakNow(reply)
             if (continuousListening) { delay(300); listenOnce() } else { binding.tvStatus.text = "OFF"; binding.tvStatus.setTextColor(Color.parseColor("#DC2626")) }
         }
