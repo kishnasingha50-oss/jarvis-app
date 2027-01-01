@@ -9,9 +9,8 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:padding="16dp">
+        android:padding="14dp">
 
-        <!-- Top Bar: Circular Back + SETTINGS + SAVE pill -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -39,10 +38,10 @@
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:gravity="center"
-                android:letterSpacing="0.15"
+                android:letterSpacing="0.16"
                 android:text="SETTINGS"
                 android:textColor="#0F172A"
-                android:textSize="16sp"
+                android:textSize="15sp"
                 android:textStyle="bold" />
 
             <TextView
@@ -62,244 +61,129 @@
                 android:textStyle="bold" />
         </LinearLayout>
 
-        <!-- Card 1: Google Gemini API Key + Eye Toggle + Blue Get Key button -->
+        <!-- 1. Jarvis ka naam -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginBottom="12dp"
+            android:layout_marginBottom="10dp"
             android:background="@drawable/bg_card"
             android:backgroundTint="#FFFFFF"
-            android:elevation="4dp"
+            android:elevation="3dp"
             android:orientation="vertical"
-            android:padding="14dp">
+            android:padding="12dp">
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Jarvis ka naam" android:textColor="#0F172A" android:textSize="13sp" android:textStyle="bold" />
+            <EditText android:id="@+id/etJarvisName" android:layout_width="match_parent" android:layout_height="42dp" android:layout_marginTop="6dp" android:background="@drawable/bg_card" android:backgroundTint="#F1F5F9" android:hint="Jarvis" android:paddingHorizontal="12dp" android:textColor="#0F172A" android:textSize="13sp" />
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:text="Isi naam se Jarvis khud ko pehchane." android:textColor="#64748B" android:textSize="10.5sp" />
+        </LinearLayout>
 
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="API Key (Google Gemini)"
-                android:textColor="#0F172A"
-                android:textSize="13sp"
-                android:textStyle="bold" />
+        <!-- 2. Awaaz -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="10dp"
+            android:background="@drawable/bg_card"
+            android:backgroundTint="#FFFFFF"
+            android:elevation="3dp"
+            android:orientation="vertical"
+            android:padding="12dp">
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Awaaz" android:textColor="#0F172A" android:textSize="13sp" android:textStyle="bold" />
+            <TextView android:id="@+id/btnVoiceChanger" android:layout_width="match_parent" android:layout_height="44dp" android:layout_marginTop="6dp" android:background="@drawable/bg_card" android:backgroundTint="#0F172A" android:clickable="true" android:focusable="true" android:gravity="center_vertical" android:paddingHorizontal="14dp" android:text="Girl 1: Kore (Sweet Real) ▾" android:textColor="#FFFFFF" android:textSize="13sp" android:textStyle="bold" />
+            <TextView android:id="@+id/tvCurrentVoice" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:text="3 Ladki, 2 Ladka aur 1 Venom awaaz." android:textColor="#64748B" android:textSize="10.5sp" />
+        </LinearLayout>
 
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:gravity="center_vertical"
-                android:orientation="horizontal">
-
-                <EditText
-                    android:id="@+id/etGeminiKey"
-                    android:layout_width="0dp"
-                    android:layout_height="44dp"
-                    android:layout_weight="1"
-                    android:background="@drawable/bg_card"
-                    android:backgroundTint="#F1F5F9"
-                    android:hint="AIzaSy... yahan paste karein"
-                    android:inputType="textPassword"
-                    android:paddingHorizontal="12dp"
-                    android:textColor="#0F172A"
-                    android:textColorHint="#64748B"
-                    android:textSize="13sp" />
-
-                <TextView
-                    android:id="@+id/btnToggleEye"
-                    android:layout_width="42dp"
-                    android:layout_height="42dp"
-                    android:layout_marginStart="8dp"
-                    android:background="@drawable/bg_card"
-                    android:backgroundTint="#0F172A"
-                    android:clickable="true"
-                    android:focusable="true"
-                    android:gravity="center"
-                    android:text="👁"
-                    android:textSize="16sp" />
+        <!-- 3. API Key -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="10dp"
+            android:background="@drawable/bg_card"
+            android:backgroundTint="#FFFFFF"
+            android:elevation="3dp"
+            android:orientation="vertical"
+            android:padding="12dp">
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="API key (Google Gemini)" android:textColor="#0F172A" android:textSize="13sp" android:textStyle="bold" />
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:gravity="center_vertical" android:orientation="horizontal">
+                <EditText android:id="@+id/etGeminiKey" android:layout_width="0dp" android:layout_height="42dp" android:layout_weight="1" android:background="@drawable/bg_card" android:backgroundTint="#F1F5F9" android:hint="AIzaSy... yahan paste karein" android:inputType="textPassword" android:paddingHorizontal="12dp" android:textColor="#0F172A" android:textSize="13sp" />
+                <TextView android:id="@+id/btnToggleEye" android:layout_width="42dp" android:layout_height="42dp" android:layout_marginStart="8dp" android:background="@drawable/bg_card" android:backgroundTint="#0F172A" android:clickable="true" android:focusable="true" android:gravity="center" android:text="👁" android:textSize="16sp" />
             </LinearLayout>
-
-            <Button
-                android:id="@+id/btnGetApiKey"
-                android:layout_width="match_parent"
-                android:layout_height="44dp"
-                android:layout_marginTop="10dp"
-                android:backgroundTint="#3B82F6"
-                android:text="Get Gemini API Key"
-                android:textColor="#FFFFFF"
-                android:textSize="13sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="6dp"
-                android:text="Ye Google Pay / UPI PIN nahi hai. Sirf AIza wali Gemini API Key daalein."
-                android:textColor="#64748B"
-                android:textSize="11sp" />
+            <Button android:id="@+id/btnGetApiKey" android:layout_width="match_parent" android:layout_height="42dp" android:layout_marginTop="8dp" android:backgroundTint="#3B82F6" android:text="Get Gemini API Key" android:textColor="#FFFFFF" android:textSize="13sp" android:textStyle="bold" />
+            <TextView android:id="@+id/tvKeyStatus" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:text="SAVE dabate hi key check hogi aur bolkar batayegi." android:textColor="#64748B" android:textSize="10.5sp" />
         </LinearLayout>
 
-        <!-- Card 2: Voice Changer (6 Distinct Voices + Venom) -->
+        <!-- 4. Model -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginBottom="12dp"
+            android:layout_marginBottom="10dp"
             android:background="@drawable/bg_card"
             android:backgroundTint="#FFFFFF"
-            android:elevation="4dp"
+            android:elevation="3dp"
             android:orientation="vertical"
-            android:padding="14dp">
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="Voice Changer (6 Awaaz)"
-                android:textColor="#0F172A"
-                android:textSize="13sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:id="@+id/tvCurrentVoice"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:text="Abhi: 👧 Ladki 1: Kore (Sweet Real)"
-                android:textColor="#2563EB"
-                android:textSize="12sp"
-                android:textStyle="bold" />
-
-            <Button
-                android:id="@+id/btnVoiceChanger"
-                android:layout_width="match_parent"
-                android:layout_height="44dp"
-                android:layout_marginTop="8dp"
-                android:backgroundTint="#3B82F6"
-                android:text="Awaaz Badlo (3 Ladki, 2 Ladka, Venom)"
-                android:textColor="#FFFFFF"
-                android:textSize="12sp"
-                android:textStyle="bold" />
+            android:padding="12dp">
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Model" android:textColor="#0F172A" android:textSize="13sp" android:textStyle="bold" />
+            <EditText android:id="@+id/etModelName" android:layout_width="match_parent" android:layout_height="42dp" android:layout_marginTop="6dp" android:background="@drawable/bg_card" android:backgroundTint="#F1F5F9" android:hint="gemini-2.5-flash" android:paddingHorizontal="12dp" android:textColor="#0F172A" android:textSize="13sp" />
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:text="Gemini AI model ka naam (auto-check ke saath)." android:textColor="#64748B" android:textSize="10.5sp" />
         </LinearLayout>
 
-        <!-- Card 3: Accessibility -->
+        <!-- 5. System prompt -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginBottom="12dp"
+            android:layout_marginBottom="10dp"
             android:background="@drawable/bg_card"
             android:backgroundTint="#FFFFFF"
-            android:elevation="4dp"
+            android:elevation="3dp"
             android:orientation="vertical"
-            android:padding="14dp">
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="Accessibility (Screen Control)"
-                android:textColor="#0F172A"
-                android:textSize="13sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:id="@+id/tvAccessState"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:text="Band hai"
-                android:textColor="#DC2626"
-                android:textSize="12sp"
-                android:textStyle="bold" />
-
-            <Button
-                android:id="@+id/btnOpenAccessibility"
-                android:layout_width="match_parent"
-                android:layout_height="44dp"
-                android:layout_marginTop="8dp"
-                android:backgroundTint="#3B82F6"
-                android:text="Accessibility on karo"
-                android:textColor="#FFFFFF"
-                android:textSize="13sp"
-                android:textStyle="bold" />
+            android:padding="12dp">
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="System prompt" android:textColor="#0F172A" android:textSize="13sp" android:textStyle="bold" />
+            <EditText android:id="@+id/etSystemPrompt" android:layout_width="match_parent" android:layout_height="96dp" android:layout_marginTop="6dp" android:background="@drawable/bg_card" android:backgroundTint="#F1F5F9" android:gravity="top|start" android:inputType="textMultiLine" android:padding="10dp" android:textColor="#0F172A" android:textSize="11.5sp" />
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:text="Jarvis ki buniyadi hidayat; khali chhodo to default lagta hai." android:textColor="#64748B" android:textSize="10.5sp" />
         </LinearLayout>
 
-        <!-- Card 4: App Info / All Allow -->
+        <!-- 6. Accessibility -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginBottom="12dp"
+            android:layout_marginBottom="10dp"
             android:background="@drawable/bg_card"
             android:backgroundTint="#FFFFFF"
-            android:elevation="4dp"
+            android:elevation="3dp"
             android:orientation="vertical"
-            android:padding="14dp">
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="All Permissions (App Info)"
-                android:textColor="#0F172A"
-                android:textSize="13sp"
-                android:textStyle="bold" />
-
-            <Button
-                android:id="@+id/btnOpenAppInfo"
-                android:layout_width="match_parent"
-                android:layout_height="44dp"
-                android:layout_marginTop="8dp"
-                android:backgroundTint="#3B82F6"
-                android:text="App Info Kholen (All Allow)"
-                android:textColor="#FFFFFF"
-                android:textSize="13sp"
-                android:textStyle="bold" />
+            android:padding="12dp">
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Accessibility" android:textColor="#0F172A" android:textSize="13sp" android:textStyle="bold" />
+            <TextView android:id="@+id/tvAccessState" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="3dp" android:text="Band hai" android:textColor="#DC2626" android:textSize="12sp" android:textStyle="bold" />
+            <Button android:id="@+id/btnOpenAccessibility" android:layout_width="match_parent" android:layout_height="42dp" android:layout_marginTop="6dp" android:backgroundTint="#3B82F6" android:text="Accessibility on karo" android:textColor="#FFFFFF" android:textSize="13sp" android:textStyle="bold" />
         </LinearLayout>
 
-        <!-- Card 5: History / Logs -->
+        <!-- 7. Background -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="10dp"
+            android:background="@drawable/bg_card"
+            android:backgroundTint="#FFFFFF"
+            android:elevation="3dp"
+            android:orientation="vertical"
+            android:padding="12dp">
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Background" android:textColor="#0F172A" android:textSize="13sp" android:textStyle="bold" />
+            <TextView android:id="@+id/tvBgState" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="3dp" android:text="Check ho raha hai..." android:textColor="#D97706" android:textSize="12sp" android:textStyle="bold" />
+            <Button android:id="@+id/btnOpenAppInfo" android:layout_width="match_parent" android:layout_height="42dp" android:layout_marginTop="6dp" android:backgroundTint="#3B82F6" android:text="Background permission do" android:textColor="#FFFFFF" android:textSize="13sp" android:textStyle="bold" />
+        </LinearLayout>
+
+        <!-- 8. Yaadein / Logs -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:background="@drawable/bg_card"
             android:backgroundTint="#FFFFFF"
-            android:elevation="4dp"
+            android:elevation="3dp"
             android:orientation="vertical"
-            android:padding="14dp">
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:gravity="center_vertical"
-                android:orientation="horizontal">
-
-                <TextView
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:text="History / Baat-Cheet"
-                    android:textColor="#0F172A"
-                    android:textSize="13sp"
-                    android:textStyle="bold" />
-
-                <TextView
-                    android:id="@+id/btnClearHistory"
-                    android:layout_width="wrap_content"
-                    android:layout_height="30dp"
-                    android:background="@drawable/bg_card"
-                    android:backgroundTint="#FEE2E2"
-                    android:clickable="true"
-                    android:focusable="true"
-                    android:gravity="center"
-                    android:paddingHorizontal="12dp"
-                    android:text="Hatao"
-                    android:textColor="#B91C1C"
-                    android:textSize="11sp"
-                    android:textStyle="bold" />
+            android:padding="12dp">
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical" android:orientation="horizontal">
+                <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Yaadein / Logs" android:textColor="#0F172A" android:textSize="13sp" android:textStyle="bold" />
+                <TextView android:id="@+id/btnClearHistory" android:layout_width="wrap_content" android:layout_height="28dp" android:background="@drawable/bg_card" android:backgroundTint="#FEE2E2" android:clickable="true" android:focusable="true" android:gravity="center" android:paddingHorizontal="12dp" android:text="Hatao" android:textColor="#B91C1C" android:textSize="11sp" android:textStyle="bold" />
             </LinearLayout>
-
-            <TextView
-                android:id="@+id/tvHistory"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:background="#F8FAFC"
-                android:padding="10dp"
-                android:text="Abhi koi history nahi hai. API Key kabhi save/show nahi hoti."
-                android:textColor="#334155"
-                android:textSize="11sp" />
+            <TextView android:id="@+id/tvHistory" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:text="Abhi koi log nahi hai. API key kabhi log nahi hoti." android:textColor="#475569" android:textSize="11sp" />
         </LinearLayout>
     </LinearLayout>
 </ScrollView>
