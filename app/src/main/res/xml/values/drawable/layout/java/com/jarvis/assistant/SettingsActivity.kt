@@ -116,11 +116,19 @@ class SettingsActivity : AppCompatActivity() {
 
     private fun showVoiceDialog() {
         val voices = ElevenLabsTts.BUILT_IN_VOICES
-        val checked = voices.indexOfFirst { it.id == Prefs.get(this, Prefs.KEY_GENDER, "female_1") }.coerceAtLeast(0)
-        AlertDialog.Builder(this).setTitle("Awaaz Chuno (6 Voices)").setSingleChoiceItems(voices.map { it.label }.toTypedArray(), checked) { d, i ->
-            Prefs.put(this, Prefs.KEY_GENDER, voices[i].id); updateVoiceLabel()
-            Toast.makeText(this, "Awaaz set: ${voices[i].label}", Toast.LENGTH_SHORT).show(); d.dismiss()
-        }.setNegativeButton("Band", null).show()
+        var selected = voices.indexOfFirst { it.id == Prefs.get(this, Prefs.KEY_GENDER, "female_1") }.coerceAtLeast(0)
+        AlertDialog.Builder(this).setTitle("Tap karke Suno, phir SET karo")
+            .setSingleChoiceItems(voices.map { it.label }.toTypedArray(), selected) { _, i ->
+                selected = i
+                val v = voices[i]
+                Toast.makeText(this, "🔊 Sun rahi ho: ${v.label}", Toast.LENGTH_SHORT).show()
+                lifecycleScope.launch { tts.speak(v.previewLine, "", "", v.id) }
+            }
+            .setPositiveButton("SET KARO") { d, _ ->
+                Prefs.put(this, Prefs.KEY_GENDER, voices[selected].id); updateVoiceLabel()
+                Toast.makeText(this, "✅ Set: ${voices[selected].label}", Toast.LENGTH_SHORT).show(); d.dismiss()
+            }
+            .setNegativeButton("Band", null).show()
     }
 
     override fun onResume() {
