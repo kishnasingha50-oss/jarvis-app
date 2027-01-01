@@ -9,7 +9,10 @@ import android.hardware.camera2.CameraManager
 import android.media.AudioManager
 import android.net.Uri
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.provider.AlarmClock
+import android.provider.CallLog
 import android.provider.ContactsContract
 import android.provider.MediaStore
 import android.provider.Settings
@@ -19,6 +22,8 @@ import com.jarvis.assistant.Prefs
 import com.jarvis.assistant.service.JarvisAccessibilityService
 
 object DeviceController {
+    private val mainHandler = Handler(Looper.getMainLooper())
+
     fun execute(context: Context, action: String, target: String): String {
         val svc = JarvisAccessibilityService.instance
         return when (action.lowercase()) {
@@ -40,6 +45,8 @@ object DeviceController {
             "read_notes" -> readNotes(context)
             "remember" -> rememberFact(context, target)
             "call" -> callByNameOrNumber(context, target)
+            "call_history" -> readCallHistory(context)
+            "call_last" -> callLastOrMissed(context, target)
             "send_sms" -> sendSmsByNameOrNumber(context, target)
             "tap_text" -> {
                 if (svc == null) "Pehle Accessibility mein Krishna Jarvis AI Control ON karo."
@@ -205,13 +212,28 @@ object DeviceController {
         val rawName = parts.getOrNull(0)?.trim().orEmpty()
         val msg = parts.getOrNull(1)?.trim().orEmpty()
         if (rawName.isBlank() || msg.isBlank()) return "Kisko aur kya WhatsApp bhejna hai? Naam aur message batao."
-        val num = lookupContactNumber(context, rawName)?.replace("+", "")?.replace(" ", "")
+        val num = lookupContactNumber(context, rawName)?.replace(Regex("[^0-9]"), "")
         return try {
             if (!num.isNullOrBlank()) {
                 val intl = if (num.length == 10) "91$num" else num
                 val uri = Uri.parse("https://api.whatsapp.com/send?phone=$intl&text=" + Uri.encode(msg))
-                context.startActivity(Intent(Intent.ACTION_VIEW, uri).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) })
-                "WhatsApp chat khol diya '$rawName' ke liye! Send dabakar bhej do."
+                val intent = Intent(Intent.ACTION_VIEW, uri).apply {
+                    setPackage("com.whatsapp")
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                try {
+                    context.startActivity(intent)
+                } catch (_: Exception) {
+                    context.startActivity(Intent(Intent.ACTION_VIEW, uri).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) })
+                }
+                if (JarvisAccessibilityService.instance != null) {
+                    mainHandler.postDelayed({
+                        try { JarvisAccessibilityService.instance?.tapSendButton() } catch (_: Exception) {}
+                    }, 1800L)
+                    "WhatsApp par '$rawName' ko message bhej rahi hoon!"
+                } else {
+                    "WhatsApp chat khol diya '$rawName' ke liye! Send dabakar bhej do."
+                }
             } else {
                 context.startActivity(Intent(Intent.ACTION_SEND).apply {
                     type = "text/plain"
@@ -219,7 +241,7 @@ object DeviceController {
                     putExtra(Intent.EXTRA_TEXT, msg)
                     addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 })
-                "WhatsApp khol diya! '$rawName' choose karke bhej do."
+                "Contact '$rawName' save number nahi mila, WhatsApp khol diya hai."
             }
         } catch (_: Exception) { "WhatsApp open nahi ho paya." }
     }
@@ -266,27 +288,121 @@ object DeviceController {
     private fun lookupContactNumber(context: Context, nameOrNumber: String): String? {
         val cleaned = nameOrNumber.trim()
         if (cleaned.isBlank()) return null
-        if (cleaned.any { it.isDigit() } && cleaned.replace(Regex("[^0-9+]"), "").length >= 6) {
-            return cleaned.replace(Regex("[^0-9+]"), "")
+        val digitsOnly = cleaned.replace(Regex("[^0-9+]"), "")
+        if (cleaned.any { it.isDigit() } && digitsOnly.length >= 6) return digitsOnly
+
+        val queryLow = cleaned.lowercase()
+        val queryWords = queryLow.split(" ").filter { it.length >= 2 }
+
+        // 1. Search Contacts (fuzzy case-insensitive match)
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED) {
+            var bestNum: String? = null
+            val cursor = context.contentResolver.query(
+                ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+                arrayOf(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME, ContactsContract.CommonDataKinds.Phone.NUMBER),
+                null, null, null
+            )
+            cursor?.use {
+                while (it.moveToNext()) {
+                    val name = it.getString(0).orEmpty().lowercase()
+                    val num = it.getString(1).orEmpty().replace(Regex("[^0-9+]"), "")
+                    if (num.isBlank()) continue
+                    if (name == queryLow) return num
+                    if (bestNum == null && (name.contains(queryLow) || queryWords.any { w -> name.contains(w) })) {
+                        bestNum = num
+                    }
+                }
+            }
+            if (!bestNum.isNullOrBlank()) return bestNum
         }
-        if (ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) return null
-        val cursor = context.contentResolver.query(
-            ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
-            arrayOf(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME, ContactsContract.CommonDataKinds.Phone.NUMBER),
-            "${ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME} LIKE ?",
-            arrayOf("%$cleaned%"), null
-        )
-        cursor?.use { if (it.moveToFirst()) return it.getString(1)?.replace(Regex("[^0-9+]"), "") }
+
+        // 2. Fallback: Search Call History (READ_CALL_LOG)
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CALL_LOG) == PackageManager.PERMISSION_GRANTED) {
+            val cursor = context.contentResolver.query(
+                CallLog.Calls.CONTENT_URI,
+                arrayOf(CallLog.Calls.CACHED_NAME, CallLog.Calls.NUMBER),
+                null, null, "${CallLog.Calls.DATE} DESC"
+            )
+            cursor?.use {
+                var checked = 0
+                while (it.moveToNext() && checked < 60) {
+                    checked++
+                    val cname = it.getString(0).orEmpty().lowercase()
+                    val num = it.getString(1).orEmpty().replace(Regex("[^0-9+]"), "")
+                    if (num.isNotBlank() && cname.isNotBlank() && (cname.contains(queryLow) || queryWords.any { w -> cname.contains(w) })) {
+                        return num
+                    }
+                }
+            }
+        }
         return null
     }
 
+    private fun readCallHistory(context: Context): String {
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CALL_LOG) != PackageManager.PERMISSION_GRANTED) {
+            return "Call history padhne ke liye Call log permission allow karo."
+        }
+        val items = mutableListOf<String>()
+        val cursor = context.contentResolver.query(
+            CallLog.Calls.CONTENT_URI,
+            arrayOf(CallLog.Calls.CACHED_NAME, CallLog.Calls.NUMBER, CallLog.Calls.TYPE),
+            null, null, "${CallLog.Calls.DATE} DESC"
+        )
+        cursor?.use {
+            while (it.moveToNext() && items.size < 5) {
+                val nm = it.getString(0).orEmpty().ifBlank { it.getString(1).orEmpty() }
+                val tp = when (it.getInt(2)) {
+                    CallLog.Calls.INCOMING_TYPE -> "incoming"
+                    CallLog.Calls.OUTGOING_TYPE -> "outgoing"
+                    CallLog.Calls.MISSED_TYPE -> "missed"
+                    else -> "call"
+                }
+                if (nm.isNotBlank()) items.add("$nm ($tp)")
+            }
+        }
+        return if (items.isEmpty()) "Call history khali hai."
+        else "Aakhiri calls: ${items.joinToString(", ")}."
+    }
+
+    private fun callLastOrMissed(context: Context, filter: String): String {
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CALL_LOG) != PackageManager.PERMISSION_GRANTED) {
+            return "Call history ke liye Call log permission allow karo."
+        }
+        val wantMissed = filter.lowercase().contains("miss")
+        val cursor = context.contentResolver.query(
+            CallLog.Calls.CONTENT_URI,
+            arrayOf(CallLog.Calls.CACHED_NAME, CallLog.Calls.NUMBER, CallLog.Calls.TYPE),
+            null, null, "${CallLog.Calls.DATE} DESC"
+        )
+        cursor?.use {
+            while (it.moveToNext()) {
+                val tp = it.getInt(2)
+                if (wantMissed && tp != CallLog.Calls.MISSED_TYPE) continue
+                val num = it.getString(1).orEmpty().replace(Regex("[^0-9+]"), "")
+                val nm = it.getString(0).orEmpty().ifBlank { num }
+                if (num.isNotBlank()) {
+                    val canCall = ContextCompat.checkSelfPermission(context, Manifest.permission.CALL_PHONE) == PackageManager.PERMISSION_GRANTED
+                    context.startActivity(Intent(if (canCall) Intent.ACTION_CALL else Intent.ACTION_DIAL, Uri.parse("tel:$num")).apply {
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    })
+                    return if (canCall) "Haan, $nm ko call laga rahi hoon!" else "Dialer khol diya $nm ke liye."
+                }
+            }
+        }
+        return if (wantMissed) "Koi missed call nahi mila." else "Call history mein koi number nahi mila."
+    }
+
     private fun callByNameOrNumber(context: Context, target: String): String {
-        val number = lookupContactNumber(context, target) ?: return "Contact '$target' nahi mila."
+        val number = lookupContactNumber(context, target) ?: return "Contact '$target' na contacts mein mila na call history mein."
         val canCall = ContextCompat.checkSelfPermission(context, Manifest.permission.CALL_PHONE) == PackageManager.PERMISSION_GRANTED
-        context.startActivity(Intent(if (canCall) Intent.ACTION_CALL else Intent.ACTION_DIAL, Uri.parse("tel:$number")).apply {
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        })
-        return "Haan, $target ko call laga rahi hoon!"
+        return try {
+            context.startActivity(Intent(if (canCall) Intent.ACTION_CALL else Intent.ACTION_DIAL, Uri.parse("tel:$number")).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            })
+            if (canCall) "Haan, $target ko call laga rahi hoon!" else "Phone permission nahi mili, dialer khol diya hai."
+        } catch (_: Exception) {
+            "Call lagane mein dikkat aayi."
+        }
     }
 
     private fun sendSmsByNameOrNumber(context: Context, target: String): String {
