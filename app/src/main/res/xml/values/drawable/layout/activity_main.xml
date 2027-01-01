@@ -154,7 +154,7 @@
             <LinearLayout android:layout_width="0dp" android:layout_height="62dp" android:layout_marginEnd="6dp" android:layout_weight="1" android:background="@drawable/bg_card" android:backgroundTint="#FFFFFF" android:elevation="4dp" android:orientation="vertical" android:padding="9dp">
                 <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="☁️ Voice" android:textColor="#475569" android:textSize="9.5sp" />
                 <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="AI Real" android:textColor="#0F172A" android:textSize="12.5sp" android:textStyle="bold" />
-                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Gemini TTS" android:textColor="#64748B" android:textSize="8.5sp" />
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Gemini 4 Live" android:textColor="#64748B" android:textSize="8.5sp" />
             </LinearLayout>
             <LinearLayout android:layout_width="0dp" android:layout_height="62dp" android:layout_marginHorizontal="3dp" android:layout_weight="1" android:background="@drawable/bg_card" android:backgroundTint="#FFFFFF" android:elevation="4dp" android:orientation="vertical" android:padding="9dp">
                 <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="⭐ Creator" android:textColor="#475569" android:textSize="9.5sp" />
@@ -207,49 +207,92 @@
                 android:textStyle="bold" />
         </LinearLayout>
 
-        <!-- Bottom Dock: Home | History | START/MIC | Voice | Settings -->
+        <!-- Bottom Dock: Glass Round Buttons — HOME | LIVE | START/STOP | VOICE | SET -->
         <LinearLayout
             android:layout_width="match_parent"
-            android:layout_height="64dp"
-            android:background="@drawable/bg_card"
-            android:backgroundTint="#F8FFFFFF"
-            android:elevation="6dp"
-            android:gravity="center_vertical"
+            android:layout_height="78dp"
+            android:gravity="center"
             android:orientation="horizontal"
             android:paddingHorizontal="6dp">
 
-            <LinearLayout android:id="@+id/navHome" android:layout_width="0dp" android:layout_height="46dp" android:layout_weight="1" android:background="@drawable/bg_card" android:backgroundTint="#DBEAFE" android:clickable="true" android:focusable="true" android:gravity="center" android:orientation="vertical">
-                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="🏠" android:textSize="13sp" />
-                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Home" android:textColor="#1D4ED8" android:textSize="9sp" android:textStyle="bold" />
-            </LinearLayout>
+            <TextView
+                android:id="@+id/navHome"
+                android:layout_width="52dp"
+                android:layout_height="52dp"
+                android:layout_marginHorizontal="6dp"
+                android:background="@drawable/bg_card"
+                android:backgroundTint="#F2FFFFFF"
+                android:clickable="true"
+                android:elevation="6dp"
+                android:focusable="true"
+                android:gravity="center"
+                android:text="HOME"
+                android:textColor="#0F172A"
+                android:textSize="9.5sp"
+                android:textStyle="bold" />
 
-            <LinearLayout android:id="@+id/navHistory" android:layout_width="0dp" android:layout_height="46dp" android:layout_weight="1" android:clickable="true" android:focusable="true" android:gravity="center" android:orientation="vertical">
-                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="🕒" android:textSize="13sp" />
-                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="History" android:textColor="#475569" android:textSize="9sp" />
-            </LinearLayout>
+            <TextView
+                android:id="@+id/navLive"
+                android:layout_width="52dp"
+                android:layout_height="52dp"
+                android:layout_marginHorizontal="6dp"
+                android:background="@drawable/bg_card"
+                android:backgroundTint="#BAE6FD"
+                android:clickable="true"
+                android:elevation="6dp"
+                android:focusable="true"
+                android:gravity="center"
+                android:text="LIVE"
+                android:textColor="#0369A1"
+                android:textSize="10sp"
+                android:textStyle="bold" />
 
-            <ImageButton
+            <TextView
                 android:id="@+id/btnMic"
-                android:layout_width="58dp"
-                android:layout_height="58dp"
-                android:layout_marginHorizontal="4dp"
+                android:layout_width="68dp"
+                android:layout_height="68dp"
+                android:layout_marginHorizontal="8dp"
                 android:background="@drawable/bg_mic_circle"
-                android:contentDescription="Start Jarvis"
-                android:elevation="8dp"
-                android:padding="15dp"
-                android:scaleType="fitCenter"
-                android:src="@android:drawable/ic_btn_speak_now"
-                android:tint="#0284C7" />
+                android:clickable="true"
+                android:elevation="9dp"
+                android:focusable="true"
+                android:gravity="center"
+                android:text="START"
+                android:textColor="#0F172A"
+                android:textSize="12sp"
+                android:textStyle="bold" />
 
-            <LinearLayout android:id="@+id/navVoice" android:layout_width="0dp" android:layout_height="46dp" android:layout_weight="1" android:clickable="true" android:focusable="true" android:gravity="center" android:orientation="vertical">
-                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="🎙️" android:textSize="13sp" />
-                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Voice" android:textColor="#475569" android:textSize="9sp" />
-            </LinearLayout>
+            <TextView
+                android:id="@+id/navVoice"
+                android:layout_width="52dp"
+                android:layout_height="52dp"
+                android:layout_marginHorizontal="6dp"
+                android:background="@drawable/bg_card"
+                android:backgroundTint="#F2FFFFFF"
+                android:clickable="true"
+                android:elevation="6dp"
+                android:focusable="true"
+                android:gravity="center"
+                android:text="VOICE"
+                android:textColor="#0F172A"
+                android:textSize="9.5sp"
+                android:textStyle="bold" />
 
-            <LinearLayout android:id="@+id/navSettings" android:layout_width="0dp" android:layout_height="46dp" android:layout_weight="1" android:clickable="true" android:focusable="true" android:gravity="center" android:orientation="vertical">
-                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="⚙️" android:textSize="13sp" />
-                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Settings" android:textColor="#475569" android:textSize="9sp" />
-            </LinearLayout>
+            <TextView
+                android:id="@+id/navSettings"
+                android:layout_width="52dp"
+                android:layout_height="52dp"
+                android:layout_marginHorizontal="6dp"
+                android:background="@drawable/bg_card"
+                android:backgroundTint="#F2FFFFFF"
+                android:clickable="true"
+                android:elevation="6dp"
+                android:focusable="true"
+                android:gravity="center"
+                android:text="SET"
+                android:textColor="#0F172A"
+                android:textSize="10sp"
+                android:textStyle="bold" />
         </LinearLayout>
     </LinearLayout>
 </FrameLayout>
