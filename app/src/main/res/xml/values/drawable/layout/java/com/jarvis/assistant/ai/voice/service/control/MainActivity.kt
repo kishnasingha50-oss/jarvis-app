@@ -10,7 +10,9 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.Typeface
+import android.graphics.Outline
 import android.graphics.drawable.GradientDrawable
+import android.view.ViewOutlineProvider
 import android.media.AudioManager
 import android.net.Uri
 import android.os.Build
@@ -55,6 +57,10 @@ class MainActivity : AppCompatActivity() {
     private var savedSystemVol = -1
     private var idleAnimator: ObjectAnimator? = null
     private var micPulse: ObjectAnimator? = null
+    private var wave1: View? = null
+    private var wave2: View? = null
+    private var waveAnim1: ObjectAnimator? = null
+    private var waveAnim2: ObjectAnimator? = null
     private var chatMode = false
     private val history = mutableListOf<String>()
 
@@ -68,7 +74,7 @@ class MainActivity : AppCompatActivity() {
         setContentView(binding.root)
         tts = ElevenLabsTts(this)
         audioManager = getSystemService(Context.AUDIO_SERVICE) as AudioManager
-        playWakeUpIntro()
+        setupCircleAvatar()
         if (Prefs.get(this, Prefs.KEY_GENDER, "female_1").startsWith("male")) binding.rbMale.isChecked = true
         else binding.rbFemale.isChecked = true
         binding.rbFemale.setOnClickListener { pickVoice(true) }
@@ -207,24 +213,47 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun playWakeUpIntro() {
+    private fun setupCircleAvatar() {
         val root = binding.root as FrameLayout
-        val top = View(this).apply { setBackgroundColor(Color.parseColor("#080D18")); layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 1, Gravity.TOP) }
-        val bot = View(this).apply { setBackgroundColor(Color.parseColor("#080D18")); layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 1, Gravity.BOTTOM) }
-        root.addView(top); root.addView(bot); binding.ivAvatar.scaleX = 1.08f; binding.ivAvatar.scaleY = 1.08f
-        root.post {
-            val h = (root.height / 2f) + 40f
-            top.layoutParams = (top.layoutParams as FrameLayout.LayoutParams).apply { height = h.toInt() }
-            bot.layoutParams = (bot.layoutParams as FrameLayout.LayoutParams).apply { height = h.toInt() }
-            top.animate().translationY(-h * 1.15f).setDuration(1100).withEndAction { root.removeView(top) }.start()
-            bot.animate().translationY(h * 1.15f).setDuration(1100).withEndAction { root.removeView(bot) }.start()
-            binding.ivAvatar.animate().scaleX(1f).scaleY(1f).setDuration(1200).withEndAction { if (!chatMode) startFloat(1f, 0f) }.start()
+        val sz = dp(228)
+        val bm = dp(115)
+        fun mkRing(col: String, extra: Int) = View(this).apply {
+            background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.parseColor(col)); setStroke(dp(2), Color.parseColor("#60A5FA")) }
+            layoutParams = FrameLayout.LayoutParams(sz + dp(extra), sz + dp(extra), Gravity.CENTER).apply { bottomMargin = bm }
+            alpha = 0.35f
         }
+        wave1 = mkRing("#3360A5FA", 30); wave2 = mkRing("#223B82F6", 70)
+        root.addView(wave2, 0); root.addView(wave1, 1)
+        binding.ivAvatar.apply {
+            layoutParams = FrameLayout.LayoutParams(sz, sz, Gravity.CENTER).apply { bottomMargin = bm }
+            scaleType = android.widget.ImageView.ScaleType.CENTER_CROP
+            elevation = dp(10).toFloat()
+            outlineProvider = object : ViewOutlineProvider() {
+                override fun getOutline(v: View, o: Outline) { o.setOval(0, 0, v.width, v.height) }
+            }
+            clipToOutline = true
+        }
+        startFloat(1f, 0f)
+    }
+
+    private fun startWave() {
+        if (waveAnim1 != null) return
+        fun pulse(v: View?, ms: Long, max: Float) = v?.let {
+            ObjectAnimator.ofPropertyValuesHolder(it, PropertyValuesHolder.ofFloat(View.SCALE_X, 0.96f, max), PropertyValuesHolder.ofFloat(View.SCALE_Y, 0.96f, max), PropertyValuesHolder.ofFloat(View.ALPHA, 0.75f, 0.08f)).apply {
+                duration = ms; repeatCount = ValueAnimator.INFINITE; interpolator = AccelerateDecelerateInterpolator(); start()
+            }
+        }
+        waveAnim1 = pulse(wave1, 900, 1.28f); waveAnim2 = pulse(wave2, 1300, 1.48f)
+    }
+
+    private fun stopWave() {
+        waveAnim1?.cancel(); waveAnim2?.cancel(); waveAnim1 = null; waveAnim2 = null
+        listOf(wave1, wave2).forEach { it?.scaleX = 1f; it?.scaleY = 1f; it?.alpha = 0.28f }
     }
 
     private fun setGlow(on: Boolean) = runOnUiThread {
-        if (on && micPulse == null) micPulse = ObjectAnimator.ofPropertyValuesHolder(binding.btnMic, PropertyValuesHolder.ofFloat(View.SCALE_X, 1f, 1.12f), PropertyValuesHolder.ofFloat(View.SCALE_Y, 1f, 1.12f)).apply { duration = 550; repeatCount = ValueAnimator.INFINITE; repeatMode = ValueAnimator.REVERSE; start() }
-        else if (!on) { micPulse?.cancel(); micPulse = null; binding.btnMic.scaleX = 1f; binding.btnMic.scaleY = 1f }
+        if (on) { if (micPulse == null) micPulse = ObjectAnimator.ofPropertyValuesHolder(binding.btnMic, PropertyValuesHolder.ofFloat(View.SCALE_X, 1f, 1.12f), PropertyValuesHolder.ofFloat(View.SCALE_Y, 1f, 1.12f)).apply { duration = 550; repeatCount = ValueAnimator.INFINITE; repeatMode = ValueAnimator.REVERSE; start() }; startWave() }
+        else { micPulse?.cancel(); micPulse = null; binding.btnMic.scaleX = 1f; binding.btnMic.scaleY = 1f; stopWave() }
     }
 
     private fun muteBeep(mute: Boolean) {
@@ -245,7 +274,7 @@ class MainActivity : AppCompatActivity() {
                 setRecognitionListener(object : RecognitionListener {
                     override fun onReadyForSpeech(p: Bundle?) { binding.tvStatus.text = "Fast Sun rahi hoon..." }
                     override fun onBeginningOfSpeech() {}
-                    override fun onRmsChanged(r: Float) {}
+                    override fun onRmsChanged(r: Float) { val k = (1f + (r.coerceIn(0f, 10f) / 30f)); wave1?.scaleX = k; wave1?.scaleY = k; wave2?.scaleX = k + 0.1f; wave2?.scaleY = k + 0.1f }
                     override fun onBufferReceived(b: ByteArray?) {}
                     override fun onEndOfSpeech() { binding.tvStatus.text = "Jawab la rahi hoon..." }
                     override fun onPartialResults(p: Bundle?) {}
