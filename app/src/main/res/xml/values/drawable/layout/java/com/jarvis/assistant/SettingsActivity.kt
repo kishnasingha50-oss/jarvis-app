@@ -159,3 +159,8 @@ class SettingsActivity : AppCompatActivity() {
 
     override fun onDestroy() { tts.release(); super.onDestroy() }
 }
+
+
+class JarvisNotificationService : android.service.notification.NotificationListenerService() {
+    override fun onNotificationPosted(sbn: android.service.notification.StatusBarNotification?) {}
+}
