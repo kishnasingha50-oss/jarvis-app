@@ -55,6 +55,34 @@ object GeminiClient {
         return list.distinct()
     }
 
+    private fun parseJarvisJson(raw: String): JarvisResponse {
+        val cleaned = raw.trim()
+            .removePrefix("```json")
+            .removePrefix("```")
+            .removeSuffix("```")
+            .trim()
+        return try {
+            val o = JSONObject(cleaned)
+            val rep = o.optString("reply", "").ifBlank { cleaned }
+            JarvisResponse(rep, o.optString("action", "none"), o.optString("target", ""))
+        } catch (_: Exception) {
+            val replyMatch = Regex("\"reply\"\\s*:\\s*\"([^\"]*)").find(cleaned)
+            val actionMatch = Regex("\"action\"\\s*:\\s*\"([^\"]*)").find(cleaned)
+            val targetMatch = Regex("\"target\"\\s*:\\s*\"([^\"]*)").find(cleaned)
+            if (replyMatch != null) {
+                val rep = replyMatch.groupValues[1]
+                    .replace("\\n", "\n")
+                    .replace("\\\"", "\"")
+                    .trim()
+                val act = actionMatch?.groupValues?.get(1)?.trim().orEmpty().ifBlank { "none" }
+                val tgt = targetMatch?.groupValues?.get(1)?.trim().orEmpty()
+                JarvisResponse(rep.ifBlank { "Ji, boliye!" }, act, tgt)
+            } else {
+                JarvisResponse(cleaned)
+            }
+        }
+    }
+
     suspend fun ask(
         apiKey: String,
         userCommand: String,
@@ -82,20 +110,22 @@ object GeminiClient {
             - Set Alarm ("subah 6 baje alarm lagao", "7:30 ka alarm"): action="set_alarm", target="HH:MM|Label" (24-hour format, e.g. "06:00|Wake up")
             - Set Timer ("5 minute ka timer lagao", "30 second timer"): action="set_timer", target="seconds|Label" (e.g. "300|Timer")
             - Google Maps / Route ("Siliguri se Bagdogra ka rasta dikhao", "maps mein X dikhao"): action="open_maps", target="destination place"
-            - WhatsApp Message ("WhatsApp par Ujjwal ko likho main aa raha hoon"): action="whatsapp_message", target="Name|Message"
+            - WhatsApp Message ("WhatsApp par Ujjwal ko likho main aa raha hoon", "WhatsApp mein Rahul ko hi bhejo"): action="whatsapp_message", target="Name|Message"
+            - Call history / recent calls ("call history batao", "call history check karo", "last calls dikhao"): action="call_history", target=""
+            - Call last or missed call ("last call par call lagao", "aakhiri call milao", "missed call ko call karo"): action="call_last", target="missed" (for missed call) or "" (for latest call)
+            - Call contact by name or number ("Rahul ko call lagao", "Mummy ko call karo", "9876543210 pe call lagao"): action="call", target="NameOrNumber"
+            - Send SMS by name or number ("Rahul ko SMS bhejo main pahunch gaya"): action="send_sms", target="Name|Message"
             - Save Note ("note likho doodh lana hai", "shopping list mein add karo"): action="save_note", target="note text"
             - Read Notes ("mere notes sunao", "list padhkar sunao"): action="read_notes", target=""
             - Remember fact ("yaad rakho mera dost Ujjwal hai"): action="remember", target="short fact"
-            - Open app ("YouTube kholo", "WhatsApp kholo"): action="open_app", target="AppName"
+            - Open app ("YouTube kholo", "WhatsApp kholo", "Instagram kholo"): action="open_app", target="AppName"
             - Read screen ("screen dekho", "kya dikh raha hai"): action="read_screen", target=""
             - Tap button/chat by name ("Ujjwal par click karo"): action="tap_text", target="ExactName"
             - Type message in open chat ("likho main aa raha hoon"): action="type_text", target="message text"
             - Press Send button ("send karo", "bhej do"): action="tap_send", target=""
-            - Call contact by name/number: action="call", target="NameOrNumber"
-            - Send SMS by name/number: action="send_sms", target="Name|Message"
             - Navigation: "home", "back", "recents", "notifications", "scroll_down", "scroll_up", "volume_up", "volume_down"
             Return ONLY valid JSON:
-            {"reply":"clear natural Hindi/Hinglish reply","action":"none|play_youtube|torch_on|torch_off|open_camera|lock_phone|take_screenshot|set_volume|wifi_settings|bluetooth_settings|set_alarm|set_timer|open_maps|whatsapp_message|save_note|read_notes|remember|open_app|read_screen|tap_text|type_text|tap_send|call|send_sms|home|back|recents|notifications|scroll_down|scroll_up|volume_up|volume_down","target":"target or empty"}
+            {"reply":"clear natural Hindi/Hinglish reply","action":"none|play_youtube|torch_on|torch_off|open_camera|lock_phone|take_screenshot|set_volume|wifi_settings|bluetooth_settings|set_alarm|set_timer|open_maps|whatsapp_message|call_history|call_last|call|send_sms|save_note|read_notes|remember|open_app|read_screen|tap_text|type_text|tap_send|home|back|recents|notifications|scroll_down|scroll_up|volume_up|volume_down","target":"target or empty"}
         """.trimIndent()
 
         val recentContext = if (chatHistory.isNotEmpty()) {
@@ -104,14 +134,14 @@ object GeminiClient {
 
         val body = JSONObject().apply {
             put("contents", JSONArray().put(JSONObject().put("parts", JSONArray().put(
-                JSONObject().put("text", "$systemPrompt$recentContext\nUser:$userCommand")
+                JSONObject().put("text", "$systemPrompt$recentContext\nUser: $userCommand")
             ))))
         }
 
         var lastError = ""
         for (model in discoverModels(cleanKey).take(6)) {
             try {
-                val conn = (URL("https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent?key=$cleanKey")
+                val conn = (URL("[https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent?key=$cleanKey](https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent?key=$cleanKey)")
                     .openConnection() as HttpURLConnection).apply {
                     requestMethod = "POST"
                     setRequestProperty("Content-Type", "application/json")
@@ -129,12 +159,7 @@ object GeminiClient {
                 cachedModel = model
                 val raw = JSONObject(text).getJSONArray("candidates").getJSONObject(0)
                     .getJSONObject("content").getJSONArray("parts").getJSONObject(0).getString("text")
-                    .trim().removePrefix("```json").removePrefix("```").removeSuffix("```").trim()
-                return@withContext try {
-                    val o = JSONObject(raw)
-                    val rep = o.optString("reply", "").ifBlank { raw }
-                    JarvisResponse(rep, o.optString("action", "none"), o.optString("target", ""))
-                } catch (_: Exception) { JarvisResponse(raw) }
+                return@withContext parseJarvisJson(raw)
             } catch (e: Exception) { lastError = e.message ?: "Internet error" }
         }
         JarvisResponse("Connection fail hua ($lastError). Internet aur API Key check karein.")
