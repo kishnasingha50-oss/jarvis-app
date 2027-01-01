@@ -2,8 +2,10 @@ package com.jarvis.assistant
 
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.graphics.Color
 import android.net.Uri
+import android.os.BatteryManager
 import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
@@ -21,6 +23,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.net.HttpURLConnection
 import java.net.URL
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 class SettingsActivity : AppCompatActivity() {
     private lateinit var binding: ActivitySettingsBinding
@@ -88,10 +93,12 @@ class SettingsActivity : AppCompatActivity() {
             val ok = withContext(Dispatchers.IO) { checkGeminiKey(key) }
             val voice = Prefs.get(this@SettingsActivity, Prefs.KEY_GENDER, "female_1")
             if (ok) {
-                binding.tvKeyStatus.text = "✅ Sahi API key! Save ho gaya."
+                val pct = getBatteryPct()
+                val timeStr = SimpleDateFormat("h:mm a", Locale.ENGLISH).format(Date())
+                binding.tvKeyStatus.text = "✅ Sahi API key! Battery: $pct% | Time: $timeStr"
                 binding.tvKeyStatus.setTextColor(Color.parseColor("#16A34A"))
                 Toast.makeText(this@SettingsActivity, "✅ Sahi Gemini API Key!", Toast.LENGTH_SHORT).show()
-                tts.speak("Haan bilkul sahi key dala hai tune! Ab batao main kya karoon aapke liye? Main aapke liye app chalu kar sakti hoon, phone laga sakti hoon, light jala sakti hoon, aur camera photo bhi le sakti hoon.", "", "", voice)
+                tts.speak("Haan, ab main tumhara screen dekh pa rahi hoon! Tumhare mobile ki battery $pct percent hai aur abhi samay $timeStr ho raha hai. Main aapke apps check karke bata sakti hoon ki kaunsa app kitna percent chala hai.", "", "", voice)
             } else {
                 binding.tvKeyStatus.text = "❌ Galat API key! Dobara check karo."
                 binding.tvKeyStatus.setTextColor(Color.parseColor("#DC2626"))
@@ -99,6 +106,13 @@ class SettingsActivity : AppCompatActivity() {
                 tts.speak("Ye API key galat hai bhai! Kripya sahi Gemini API key daalo.", "", "", voice)
             }
         }
+    }
+
+    private fun getBatteryPct(): Int {
+        val i = registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+        val level = i?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
+        val scale = i?.getIntExtra(BatteryManager.EXTRA_SCALE, -1) ?: -1
+        return if (level >= 0 && scale > 0) (level * 100) / scale else 0
     }
 
     private fun checkGeminiKey(key: String): Boolean = try {
