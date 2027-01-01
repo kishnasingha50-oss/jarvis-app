@@ -28,10 +28,16 @@ object DeviceController {
             "torch_off" -> setTorch(context, false)
             "open_camera" -> openCamera(context)
             "lock_phone" -> lockPhone(svc)
+            "take_screenshot" -> takeScreenshot(svc)
             "set_volume" -> setVolumePercent(context, target)
             "wifi_settings" -> openWifiPanel(context)
             "bluetooth_settings" -> openBluetoothSettings(context)
             "set_alarm" -> setAlarm(context, target)
+            "set_timer" -> setTimer(context, target)
+            "open_maps" -> openMaps(context, target)
+            "whatsapp_message" -> sendWhatsApp(context, target)
+            "save_note" -> saveNote(context, target)
+            "read_notes" -> readNotes(context)
             "remember" -> rememberFact(context, target)
             "call" -> callByNameOrNumber(context, target)
             "send_sms" -> sendSmsByNameOrNumber(context, target)
@@ -72,59 +78,48 @@ object DeviceController {
 
     private fun playYouTube(context: Context, query: String): String {
         val q = query.trim()
-        if (q.isBlank()) {
-            return openAppByName(context, "YouTube")
-        }
+        if (q.isBlank()) return openAppByName(context, "YouTube")
         val uri = Uri.parse("https://www.youtube.com/results?search_query=" + Uri.encode(q))
         return try {
-            val ytIntent = Intent(Intent.ACTION_VIEW, uri).apply {
+            context.startActivity(Intent(Intent.ACTION_VIEW, uri).apply {
                 setPackage("com.google.android.youtube")
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
-            context.startActivity(ytIntent)
+            })
             "YouTube par '$q' search karke chala diya!"
         } catch (_: Exception) {
             try {
-                context.startActivity(Intent(Intent.ACTION_VIEW, uri).apply {
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                })
+                context.startActivity(Intent(Intent.ACTION_VIEW, uri).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) })
                 "YouTube mein '$q' khol diya!"
-            } catch (_: Exception) {
-                "YouTube open nahi ho paya."
-            }
+            } catch (_: Exception) { "YouTube open nahi ho paya." }
         }
     }
 
-    private fun setTorch(context: Context, on: Boolean): String {
-        return try {
-            val cm = context.getSystemService(Context.CAMERA_SERVICE) as CameraManager
-            val id = cm.cameraIdList.firstOrNull() ?: return "Torch camera nahi mila."
-            cm.setTorchMode(id, on)
-            if (on) "Torch ON kar diya!" else "Torch band kar diya!"
-        } catch (_: Exception) {
-            "Torch control mein dikkat aayi."
-        }
-    }
+    private fun setTorch(context: Context, on: Boolean): String = try {
+        val cm = context.getSystemService(Context.CAMERA_SERVICE) as CameraManager
+        val id = cm.cameraIdList.firstOrNull() ?: return "Torch camera nahi mila."
+        cm.setTorchMode(id, on)
+        if (on) "Torch ON kar diya!" else "Torch band kar diya!"
+    } catch (_: Exception) { "Torch control mein dikkat aayi." }
 
-    private fun openCamera(context: Context): String {
-        return try {
-            context.startActivity(Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA).apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            })
-            "Camera khol diya hai! Photo aap khud click kar lo."
-        } catch (_: Exception) {
-            openAppByName(context, "Camera")
-        }
-    }
+    private fun openCamera(context: Context): String = try {
+        context.startActivity(Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) })
+        "Camera khol diya hai! Photo aap khud click kar lo."
+    } catch (_: Exception) { openAppByName(context, "Camera") }
 
     private fun lockPhone(svc: JarvisAccessibilityService?): String {
         if (svc == null) return "Phone lock karne ke liye pehle Accessibility mein Krishna Jarvis AI Control ON karo."
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             svc.performGlobalAction(AccessibilityService.GLOBAL_ACTION_LOCK_SCREEN)
             "Phone lock kar diya."
-        } else {
-            "Screen lock Android 9 ya usse upar mein kaam karta hai."
-        }
+        } else "Screen lock Android 9 ya usse upar mein kaam karta hai."
+    }
+
+    private fun takeScreenshot(svc: JarvisAccessibilityService?): String {
+        if (svc == null) return "Screenshot ke liye pehle Accessibility ON karo."
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            svc.performGlobalAction(AccessibilityService.GLOBAL_ACTION_TAKE_SCREENSHOT)
+            "Screenshot le liya!"
+        } else "Screenshot Android 9 ya usse upar mein kaam karta hai."
     }
 
     private fun setVolumePercent(context: Context, target: String): String {
@@ -132,47 +127,30 @@ object DeviceController {
             ?: return "Kitna percent volume set karoon?"
         val am = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
         val max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
-        val level = (max * pct) / 100
-        am.setStreamVolume(AudioManager.STREAM_MUSIC, level, AudioManager.FLAG_SHOW_UI)
+        am.setStreamVolume(AudioManager.STREAM_MUSIC, (max * pct) / 100, AudioManager.FLAG_SHOW_UI)
         return "Volume $pct percent set kar diya!"
     }
 
-    private fun openWifiPanel(context: Context): String {
-        return try {
-            val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                Intent(Settings.Panel.ACTION_WIFI)
-            } else {
-                Intent(Settings.ACTION_WIFI_SETTINGS)
-            }
-            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            context.startActivity(intent)
-            "Wi-Fi settings khol diya hai!"
-        } catch (_: Exception) {
-            "Wi-Fi settings open nahi ho paya."
-        }
-    }
+    private fun openWifiPanel(context: Context): String = try {
+        val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) Intent(Settings.Panel.ACTION_WIFI)
+        else Intent(Settings.ACTION_WIFI_SETTINGS)
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        context.startActivity(intent)
+        "Wi-Fi settings khol diya hai!"
+    } catch (_: Exception) { "Wi-Fi settings open nahi ho paya." }
 
-    private fun openBluetoothSettings(context: Context): String {
-        return try {
-            context.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS).apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            })
-            "Bluetooth settings khol diya hai!"
-        } catch (_: Exception) {
-            "Bluetooth settings open nahi ho paya."
-        }
-    }
+    private fun openBluetoothSettings(context: Context): String = try {
+        context.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) })
+        "Bluetooth settings khol diya hai!"
+    } catch (_: Exception) { "Bluetooth settings open nahi ho paya." }
 
     private fun setAlarm(context: Context, target: String): String {
         val parts = target.split("|", limit = 2)
-        val timePart = parts.getOrNull(0)?.trim().orEmpty()
+        val hm = parts.getOrNull(0)?.trim().orEmpty().split(":")
         val label = parts.getOrNull(1)?.trim().orEmpty().ifBlank { "Jarvis Alarm" }
-        val hm = timePart.split(":")
         val hour = hm.getOrNull(0)?.filter { it.isDigit() }?.toIntOrNull()
         val min = hm.getOrNull(1)?.filter { it.isDigit() }?.toIntOrNull() ?: 0
-        if (hour == null || hour !in 0..23 || min !in 0..59) {
-            return "Alarm ke liye sahi samay batao (jaise subah 6 baje)."
-        }
+        if (hour == null || hour !in 0..23 || min !in 0..59) return "Alarm ke liye sahi samay batao (jaise subah 6 baje)."
         return try {
             context.startActivity(Intent(AlarmClock.ACTION_SET_ALARM).apply {
                 putExtra(AlarmClock.EXTRA_HOUR, hour)
@@ -181,11 +159,83 @@ object DeviceController {
                 putExtra(AlarmClock.EXTRA_SKIP_UI, false)
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             })
-            val formatted = String.format("%02d:%02d", hour, min)
-            "$formatted ka alarm set kar diya!"
+            "${String.format("%02d:%02d", hour, min)} ka alarm set kar diya!"
+        } catch (_: Exception) { "Alarm app open nahi ho paya." }
+    }
+
+    private fun setTimer(context: Context, target: String): String {
+        val parts = target.split("|", limit = 2)
+        val secs = parts.getOrNull(0)?.filter { it.isDigit() }?.toIntOrNull()
+            ?: return "Kitne minute ya second ka timer lagana hai?"
+        val label = parts.getOrNull(1)?.trim().orEmpty().ifBlank { "Jarvis Timer" }
+        return try {
+            context.startActivity(Intent(AlarmClock.ACTION_SET_TIMER).apply {
+                putExtra(AlarmClock.EXTRA_LENGTH, secs)
+                putExtra(AlarmClock.EXTRA_MESSAGE, label)
+                putExtra(AlarmClock.EXTRA_SKIP_UI, false)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            })
+            if (secs >= 60) "${secs / 60} minute ka timer laga diya!" else "$secs second ka timer laga diya!"
+        } catch (_: Exception) { "Timer open nahi ho paya." }
+    }
+
+    private fun openMaps(context: Context, query: String): String {
+        val q = query.trim()
+        if (q.isBlank()) return "Kahan ka rasta dikhaoon? Jagah ka naam batao."
+        return try {
+            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("google.navigation:q=" + Uri.encode(q))).apply {
+                setPackage("com.google.android.apps.maps")
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            })
+            "Google Maps mein '$q' ka rasta khol diya!"
         } catch (_: Exception) {
-            "Alarm app open nahi ho paya."
+            try {
+                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=" + Uri.encode(q))).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                })
+                "Maps mein '$q' khol diya!"
+            } catch (_: Exception) { "Maps open nahi ho paya." }
         }
+    }
+
+    private fun sendWhatsApp(context: Context, target: String): String {
+        val parts = target.split("|", limit = 2)
+        val rawName = parts.getOrNull(0)?.trim().orEmpty()
+        val msg = parts.getOrNull(1)?.trim().orEmpty()
+        if (rawName.isBlank() || msg.isBlank()) return "Kisko aur kya WhatsApp bhejna hai? Naam aur message batao."
+        val num = lookupContactNumber(context, rawName)?.replace("+", "")?.replace(" ", "")
+        return try {
+            if (!num.isNullOrBlank()) {
+                val intl = if (num.length == 10) "91$num" else num
+                val uri = Uri.parse("https://api.whatsapp.com/send?phone=$intl&text=" + Uri.encode(msg))
+                context.startActivity(Intent(Intent.ACTION_VIEW, uri).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) })
+                "WhatsApp chat khol diya '$rawName' ke liye! Send dabakar bhej do."
+            } else {
+                context.startActivity(Intent(Intent.ACTION_SEND).apply {
+                    type = "text/plain"
+                    setPackage("com.whatsapp")
+                    putExtra(Intent.EXTRA_TEXT, msg)
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                })
+                "WhatsApp khol diya! '$rawName' choose karke bhej do."
+            }
+        } catch (_: Exception) { "WhatsApp open nahi ho paya." }
+    }
+
+    private fun saveNote(context: Context, note: String): String {
+        val clean = note.trim()
+        if (clean.isBlank()) return "Kya note likhna hai? Phir se batao."
+        val old = Prefs.get(context, "quick_notes", "")
+        val lines = old.lines().filter { it.isNotBlank() }.toMutableList()
+        lines.add(clean)
+        Prefs.put(context, "quick_notes", lines.takeLast(30).joinToString("\n"))
+        return "Note save kar diya: $clean"
+    }
+
+    private fun readNotes(context: Context): String {
+        val old = Prefs.get(context, "quick_notes", "").trim()
+        return if (old.isBlank()) "Abhi koi note save nahi hai."
+        else "Tumhare notes hain: " + old.lines().takeLast(5).joinToString(", ")
     }
 
     private fun rememberFact(context: Context, fact: String): String {
@@ -194,8 +244,7 @@ object DeviceController {
         val old = Prefs.get(context, "user_memory", "")
         val lines = old.lines().filter { it.isNotBlank() }.toMutableList()
         lines.add(clean)
-        val updated = lines.takeLast(20).joinToString("\n")
-        Prefs.put(context, "user_memory", updated)
+        Prefs.put(context, "user_memory", lines.takeLast(20).joinToString("\n"))
         return "Haan, yaad rakh liya: $clean"
     }
 
