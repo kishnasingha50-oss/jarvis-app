@@ -12,10 +12,9 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.graphics.Color
-import android.graphics.Typeface
 import android.graphics.Outline
+import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
-import android.view.ViewOutlineProvider
 import android.media.AudioManager
 import android.net.Uri
 import android.os.BatteryManager
@@ -30,6 +29,7 @@ import android.speech.SpeechRecognizer
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.view.ViewOutlineProvider
 import android.view.animation.AccelerateDecelerateInterpolator
 import android.widget.FrameLayout
 import android.widget.LinearLayout
@@ -83,10 +83,6 @@ class MainActivity : AppCompatActivity() {
         tts = ElevenLabsTts(this)
         audioManager = getSystemService(Context.AUDIO_SERVICE) as AudioManager
         setupCircleAvatar()
-        if (Prefs.get(this, Prefs.KEY_GENDER, "female_1").startsWith("male")) binding.rbMale.isChecked = true
-        else binding.rbFemale.isChecked = true
-        binding.rbFemale.setOnClickListener { pickVoice(true) }
-        binding.rbMale.setOnClickListener { pickVoice(false) }
         binding.btnMenu.text = "⚙️"; binding.btnMenu.setOnClickListener { startActivity(Intent(this, SettingsActivity::class.java)) }
         binding.btnEnergy.setOnClickListener { Toast.makeText(this, "Jarvis Energy: 1 • Ready!", Toast.LENGTH_SHORT).show() }
         binding.btnTelegram.setOnClickListener {
@@ -98,17 +94,14 @@ class MainActivity : AppCompatActivity() {
             val msg = "Main Krishna Jarvis AI use kar raha hoon! Bahut awesome voice assistant hai, Telegram se join karo: https://t.me/+jro8wqGuzAdkNTM9"
             startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, msg) }, "Krishna Jarvis AI Share karo"))
         }
-        binding.btnSettings.setOnClickListener { startActivity(Intent(this, SettingsActivity::class.java)) }
-        binding.btnGrantPermissions.setOnClickListener { showPermWizard() }
         binding.btnMic.setOnClickListener { if (!continuousListening) startListening() else stopListening() }
-        binding.navHome.setOnClickListener { chatMode = false; binding.tvTranscript.maxLines = 3; binding.ivAvatar.animate().scaleX(1f).scaleY(1f).translationY(0f).setDuration(400).withEndAction { startFloat(1f, 0f) }.start(); listOf(wave1, wave2).forEach { it?.animate()?.scaleX(1f)?.scaleY(1f)?.translationY(0f)?.alpha(0.32f)?.setDuration(400)?.start() } }
+        binding.navHome.setOnClickListener { exitChatMode() }
         binding.navLive.setOnClickListener {
             if (!continuousListening) startListening() else stopListening()
         }
         binding.navVoice.setOnClickListener { pickAllVoices() }
         binding.navSettings.setOnClickListener { startActivity(Intent(this, SettingsActivity::class.java)) }
-        val wake = "Namaste! Aapka swagat hai Krishna Jarvis Official mein. Bataiye, main aapki kya madad kar sakta hoon?"
-        binding.tvTranscript.text = "JARVIS: $wake"
+
         if (Prefs.get(this, "perms_confirmed") != "1") binding.root.post { showPermWizard() }
         else if (Prefs.get(this, Prefs.KEY_GEMINI).isNotBlank()) lifecycleScope.launch { delay(400); startListening() }
     }
@@ -219,29 +212,95 @@ class MainActivity : AppCompatActivity() {
             .setNegativeButton("Band", null).show()
     }
 
-    private fun pickVoice(f: Boolean) {
-        val list = ElevenLabsTts.BUILT_IN_VOICES.filter { it.isFemale == f }
-        AlertDialog.Builder(this).setTitle(if (f) "Ladki ki Awaaz" else "Ladke / Venom Awaaz").setItems(list.map { it.label }.toTypedArray()) { _, i ->
-            Prefs.put(this, Prefs.KEY_GENDER, list[i].id); Toast.makeText(this, "Active: ${list[i].label}", Toast.LENGTH_SHORT).show()
-            lifecycleScope.launch { speakNow("Hello Krishna, kya kholoon tumhare liye?") }
-        }.show()
-    }
-
     private fun startFloat(s: Float, y: Float) {
         idleAnimator?.cancel()
-        idleAnimator = ObjectAnimator.ofPropertyValuesHolder(binding.ivAvatar, PropertyValuesHolder.ofFloat(View.SCALE_X, s, s + 0.025f), PropertyValuesHolder.ofFloat(View.SCALE_Y, s, s + 0.025f), PropertyValuesHolder.ofFloat(View.TRANSLATION_Y, y, y - 10f)).apply {
+        idleAnimator = ObjectAnimator.ofPropertyValuesHolder(binding.ivAvatar, PropertyValuesHolder.ofFloat(View.SCALE_X, s, s + 0.02f), PropertyValuesHolder.ofFloat(View.SCALE_Y, s, s + 0.02f), PropertyValuesHolder.ofFloat(View.TRANSLATION_Y, y, y - 8f)).apply {
             duration = 2400; repeatCount = ValueAnimator.INFINITE; repeatMode = ValueAnimator.REVERSE; interpolator = AccelerateDecelerateInterpolator(); start()
         }
     }
 
     private fun enterChatMode() {
-        if (chatMode) return; chatMode = true
+        if (chatMode) return
+        chatMode = true
         stopWave()
         runOnUiThread {
-            val up = -(binding.root.height * 0.24f)
-            binding.ivAvatar.animate().scaleX(0.46f).scaleY(0.46f).translationY(up).setDuration(500).withEndAction { startFloat(0.46f, up) }.start()
-            listOf(wave1, wave2).forEach { it?.animate()?.scaleX(0.46f)?.scaleY(0.46f)?.translationY(up)?.alpha(0.0f)?.setDuration(400)?.start() }
-            binding.tvTranscript.maxLines = 10; binding.tvTranscript.animate().translationY(-14f).setDuration(350).start()
+            val up = -(binding.root.height * 0.25f)
+            binding.ivAvatar.animate().scaleX(0.54f).scaleY(0.54f).translationY(up).setDuration(420).withEndAction { startFloat(0.54f, up) }.start()
+            listOf(wave1, wave2).forEach { it?.animate()?.scaleX(0.5f)?.scaleY(0.5f)?.translationY(up)?.alpha(0f)?.setDuration(300)?.start() }
+            binding.homeCards.visibility = View.GONE
+            binding.chatScroll.visibility = View.VISIBLE
+        }
+    }
+
+    private fun exitChatMode() {
+        chatMode = false
+        runOnUiThread {
+            binding.chatScroll.visibility = View.GONE
+            binding.homeCards.visibility = View.VISIBLE
+            binding.ivAvatar.animate().scaleX(1f).scaleY(1f).translationY(0f).setDuration(400).withEndAction { startFloat(1f, 0f) }.start()
+            listOf(wave1, wave2).forEach { it?.animate()?.scaleX(1f)?.scaleY(1f)?.translationY(0f)?.alpha(0.32f)?.setDuration(400)?.start() }
+        }
+    }
+
+    private fun addChatBubble(role: String, message: String) {
+        runOnUiThread {
+            val maxW = (resources.displayMetrics.widthPixels * 0.78f).toInt()
+            val wrapper = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                    topMargin = dp(8)
+                }
+                alpha = 0f
+                translationY = dp(12).toFloat()
+            }
+
+            if (role == "ACTION") {
+                wrapper.gravity = Gravity.CENTER_HORIZONTAL
+                wrapper.addView(TextView(this).apply {
+                    text = "✓ $message"
+                    textSize = 11.5f
+                    typeface = Typeface.DEFAULT_BOLD
+                    setTextColor(Color.parseColor("#166534"))
+                    background = GradientDrawable().apply {
+                        setColor(Color.parseColor("#DCFCE7"))
+                        cornerRadius = dp(20).toFloat()
+                        setStroke(dp(1), Color.parseColor("#86EFAC"))
+                    }
+                    elevation = dp(3).toFloat()
+                    setPadding(dp(16), dp(7), dp(16), dp(7))
+                    maxWidth = maxW
+                })
+            } else {
+                val isUser = role == "YOU"
+                wrapper.gravity = if (isUser) Gravity.END else Gravity.START
+                wrapper.addView(TextView(this).apply {
+                    text = role
+                    textSize = 10f
+                    typeface = Typeface.DEFAULT_BOLD
+                    letterSpacing = 0.14f
+                    setTextColor(Color.parseColor("#64748B"))
+                    setPadding(dp(8), 0, dp(8), dp(3))
+                })
+                val bgColors = if (isUser) intArrayOf(Color.parseColor("#F1F6FD"), Color.parseColor("#DCE9FA"))
+                               else intArrayOf(Color.parseColor("#FAFCFF"), Color.parseColor("#E9F1FC"))
+                wrapper.addView(TextView(this).apply {
+                    text = message
+                    textSize = 14f
+                    setTextColor(Color.parseColor("#0F172A"))
+                    background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, bgColors).apply {
+                        cornerRadius = dp(22).toFloat()
+                        setStroke(dp(1), Color.parseColor("#CBD5E1"))
+                    }
+                    elevation = dp(4).toFloat()
+                    setPadding(dp(16), dp(10), dp(16), dp(10))
+                    maxWidth = maxW
+                })
+            }
+
+            binding.chatContainer.addView(wrapper)
+            wrapper.animate().alpha(1f).translationY(0f).setDuration(260).start()
+            if (binding.chatContainer.childCount > 30) binding.chatContainer.removeViewAt(0)
+            binding.chatScroll.post { binding.chatScroll.fullScroll(View.FOCUS_DOWN) }
         }
     }
 
@@ -364,22 +423,31 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun runCommand(cmd: String) {
-        enterChatMode(); binding.tvStatus.text = "Soch rahi hoon..."
+        enterChatMode()
+        binding.tvStatus.text = "Soch rahi hoon..."
         val prevHistory = history.toList()
-        history.add("YOU: $cmd"); if (history.size > 6) history.removeAt(0)
-        binding.tvTranscript.text = history.joinToString("\n\n") + "\n\nJARVIS: ..."
+        history.add("YOU: $cmd"); if (history.size > 8) history.removeAt(0)
+        addChatBubble("YOU", cmd)
+
         lifecycleScope.launch {
             val local = localStatusReply(cmd)
-            val reply = if (local != null) {
-                binding.tvStatus.text = "Done: info"; local
+            val reply: String
+            if (local != null) {
+                binding.tvStatus.text = "Done: info"
+                reply = local
+                addChatBubble("JARVIS", reply)
             } else {
                 val resp = GeminiClient.ask(Prefs.get(this@MainActivity, Prefs.KEY_GEMINI), cmd, prevHistory)
                 val result = DeviceController.execute(this@MainActivity, resp.action, resp.target)
                 binding.tvStatus.text = "Done: ${resp.action}"
-                if (result.isNotBlank()) result else resp.reply
+                reply = if (result.isNotBlank()) result else resp.reply
+                addChatBubble("JARVIS", resp.reply.ifBlank { reply })
+                if (resp.action != "none" && result.isNotBlank()) {
+                    addChatBubble("ACTION", "${resp.action}: $result")
+                }
             }
-            history.add("JARVIS: $reply"); Prefs.put(this@MainActivity, "chat_logs", history.joinToString("\n\n"))
-            binding.tvTranscript.text = history.joinToString("\n\n")
+            history.add("JARVIS: $reply")
+            Prefs.put(this@MainActivity, "chat_logs", history.joinToString("\n\n"))
             speakNow(reply)
             if (continuousListening) { delay(300); listenOnce() } else { binding.tvStatus.text = "OFF"; binding.tvStatus.setTextColor(Color.parseColor("#DC2626")) }
         }
