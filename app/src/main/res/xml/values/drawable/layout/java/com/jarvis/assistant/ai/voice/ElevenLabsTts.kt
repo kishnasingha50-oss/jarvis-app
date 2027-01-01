@@ -26,6 +26,7 @@ data class VoicePreset(
     val label: String,
     val isFemale: Boolean,
     val geminiVoice: String,
+    val elevenVoiceId: String,
     val previewLine: String,
     val stylePrompt: String = ""
 )
@@ -52,17 +53,15 @@ class ElevenLabsTts(private val context: Context) {
             "gemini-3.1-flash-tts-preview"
         )
         val BUILT_IN_VOICES = listOf(
-            VoicePreset("female_1", "👧 Ladki 1: Kore (Sweet Real)", true, "Kore", "Hello Krishna, main Kore hoon! Tumhare liye kya kholoon?"),
-            VoicePreset("female_2", "👧 Ladki 2: Aoede (Soft Calm)", true, "Aoede", "Namaste Krishna, main Aoede hoon, bilkul pyar se baat karungi."),
-            VoicePreset("female_3", "👧 Ladki 3: Leda (Cute Fast)", true, "Leda", "Hey Krishna! Main Leda hoon, jaldi bolo kya kaam hai!"),
-            VoicePreset("male_1", "👦 Ladka 1: Fenrir (Deep Serious)", false, "Fenrir", "Haan Krishna, main Fenrir hoon. Batao kya order hai."),
-            VoicePreset("male_2", "👦 Ladka 2: Puck (Friendly Fun)", false, "Puck", "Oye Krishna bhai! Main Puck hoon, bol kya dhamaka karein!"),
-            VoicePreset("venom", "🖤 Venom (Movie Monster Deep)", false, "Charon", "Hum Venom hain Krishna! Bolo, aaj kya tabahi machani hai?",
+            VoicePreset("female_1", "👧 Ladki 1: Kore (Sweet Real)", true, "Kore", "EXAVITQu4vr4xnSDxMaL", "Hello Krishna, main Kore hoon! Tumhare liye kya kholoon?"),
+            VoicePreset("female_2", "👧 Ladki 2: Aoede (Soft Calm)", true, "Aoede", "21m00Tcm4TlvDq8ikWAM", "Namaste Krishna, main Aoede hoon, bilkul pyar se baat karungi."),
+            VoicePreset("female_3", "👧 Ladki 3: Leda (Cute Fast)", true, "Leda", "MF3mGyEYCl7XYWbV9V6O", "Hey Krishna! Main Leda hoon, jaldi bolo kya kaam hai!"),
+            VoicePreset("male_1", "👦 Ladka 1: Fenrir (Deep Serious)", false, "Fenrir", "onwK4e9ZLuTAKqWW03F9", "Haan Krishna, main Fenrir hoon. Batao kya order hai."),
+            VoicePreset("male_2", "👦 Ladka 2: Puck (Friendly Fun)", false, "Puck", "TxGEqnHWrfWFTfGW9XjX", "Oye Krishna bhai! Main Puck hoon, bol kya dhamaka karein!"),
+            VoicePreset("venom", "🖤 Venom (Movie Monster Deep)", false, "Charon", "N2lVS1w4EtoT3dr4eOWO", "Hum Venom hain Krishna! Bolo, aaj kya tabahi machani hai?",
                 "Speak in an extremely deep, dark, gravelly, growling, booming Venom symbiote movie monster voice in Hindi: ")
         )
     }
-
-    private fun showToast(msg: String) = mainHandler.post { Toast.makeText(context, msg, Toast.LENGTH_SHORT).show() }
 
     private fun resolvePreset(id: String): VoicePreset =
         BUILT_IN_VOICES.firstOrNull { it.id == id } ?: if (id == "male") BUILT_IN_VOICES[3] else BUILT_IN_VOICES[0]
@@ -92,12 +91,11 @@ class ElevenLabsTts(private val context: Context) {
 
     private fun wrapWav(pcm: ByteArray, rate: Int): ByteArray {
         if (pcm.size >= 4 && pcm[0] == 'R'.code.toByte() && pcm[1] == 'I'.code.toByte()) return pcm
-        val h = ByteBuffer.allocate(44).order(ByteOrder.LITTLE_ENDIAN).apply {
+        return ByteBuffer.allocate(44).order(ByteOrder.LITTLE_ENDIAN).apply {
             put("RIFF".toByteArray()); putInt(36 + pcm.size); put("WAVE".toByteArray())
             put("fmt ".toByteArray()); putInt(16); putShort(1); putShort(1); putInt(rate)
             putInt(rate * 2); putShort(2); putShort(16); put("data".toByteArray()); putInt(pcm.size)
-        }.array()
-        return h + pcm
+        }.array() + pcm
     }
 
     private fun synthesizeGeminiVoice(text: String, preset: VoicePreset): File? {
@@ -123,20 +121,39 @@ class ElevenLabsTts(private val context: Context) {
                 }
                 OutputStreamWriter(conn.outputStream).use { it.write(payload.toString()) }
                 val code = conn.responseCode
-                if (code !in 200..299) { conn.disconnect(); if (code == 429) try { Thread.sleep(250) } catch (_: Exception) {}; continue }
+                if (code !in 200..299) { conn.disconnect(); if (code == 429) try { Thread.sleep(200) } catch (_: Exception) {}; continue }
                 val resp = conn.inputStream.bufferedReader().use { it.readText() }
                 conn.disconnect()
                 val inline = JSONObject(resp).getJSONArray("candidates").getJSONObject(0)
                     .getJSONObject("content").getJSONArray("parts").getJSONObject(0).optJSONObject("inlineData") ?: continue
                 val b64 = inline.optString("data", ""); if (b64.isBlank()) continue
                 val rate = Regex("rate=(\\d+)").find(inline.optString("mimeType", ""))?.groupValues?.getOrNull(1)?.toIntOrNull() ?: 24000
-                val out = File(context.cacheDir, "jarvis_gemini_voice_${System.currentTimeMillis()}.wav")
+                val out = File(context.cacheDir, "jarvis_gemini_${System.currentTimeMillis()}.wav")
                 out.writeBytes(wrapWav(Base64.decode(b64, Base64.DEFAULT), rate))
                 cachedTtsModel = model
                 return out
             } catch (_: Exception) {}
         }
         return null
+    }
+
+    private fun synthesizeElevenLabs(text: String, preset: VoicePreset): File? {
+        val key = Prefs.get(context, Prefs.KEY_ELEVEN).trim()
+        if (key.isBlank()) return null
+        return try {
+            val conn = (URL("https://api.elevenlabs.io/v1/text-to-speech/${preset.elevenVoiceId}")
+                .openConnection() as HttpURLConnection).apply {
+                requestMethod = "POST"; setRequestProperty("xi-api-key", key)
+                setRequestProperty("Content-Type", "application/json"); setRequestProperty("Accept", "audio/mpeg")
+                connectTimeout = 10000; readTimeout = 20000; doOutput = true
+            }
+            val body = JSONObject().put("text", text).put("model_id", "eleven_multilingual_v2")
+            OutputStreamWriter(conn.outputStream).use { it.write(body.toString()) }
+            if (conn.responseCode !in 200..299) { conn.disconnect(); return null }
+            val out = File(context.cacheDir, "jarvis_eleven_${System.currentTimeMillis()}.mp3")
+            conn.inputStream.use { inp -> out.outputStream().use { inp.copyTo(it) } }
+            conn.disconnect(); out
+        } catch (_: Exception) { null }
     }
 
     private fun speakBackup(text: String, preset: VoicePreset) {
@@ -152,8 +169,7 @@ class ElevenLabsTts(private val context: Context) {
                     "female_2" -> 1.02f to 0.94f
                     else -> 1.10f to 0.98f
                 }
-                backupTts?.setPitch(pitch)
-                backupTts?.setSpeechRate(rate)
+                backupTts?.setPitch(pitch); backupTts?.setSpeechRate(rate)
                 backupTts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "jarvis_${System.currentTimeMillis()}")
             } catch (_: Exception) {}
         }
@@ -161,14 +177,16 @@ class ElevenLabsTts(private val context: Context) {
 
     suspend fun speak(text: String, elevenApiKey: String, voiceId: String, gender: String) {
         val preset = resolvePreset(gender)
-        val wav = withContext(Dispatchers.IO) { synthesizeGeminiVoice(text, preset) }
-        if (wav != null && wav.exists()) {
+        val audio = withContext(Dispatchers.IO) {
+            synthesizeGeminiVoice(text, preset) ?: synthesizeElevenLabs(text, preset)
+        }
+        if (audio != null && audio.exists()) {
             withContext(Dispatchers.Main) {
                 try {
                     mediaPlayer?.release()
                     mediaPlayer = MediaPlayer().apply {
                         setAudioAttributes(AudioAttributes.Builder().setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).setUsage(AudioAttributes.USAGE_MEDIA).build())
-                        setDataSource(wav.absolutePath); prepare(); start()
+                        setDataSource(audio.absolutePath); prepare(); start()
                     }
                 } catch (_: Exception) { speakBackup(text, preset) }
             }
