@@ -89,10 +89,19 @@ class MainActivity : AppCompatActivity() {
         binding.rbMale.setOnClickListener { pickVoice(false) }
         binding.btnMenu.text = "⚙️"; binding.btnMenu.setOnClickListener { startActivity(Intent(this, SettingsActivity::class.java)) }
         binding.btnEnergy.setOnClickListener { Toast.makeText(this, "Jarvis Energy: 1 • Ready!", Toast.LENGTH_SHORT).show() }
+        binding.btnTelegram.setOnClickListener {
+            val u = Uri.parse("https://t.me/+jro8wqGuzAdkNTM9")
+            try { startActivity(Intent(Intent.ACTION_VIEW, u).apply { setPackage("org.telegram.messenger") }) }
+            catch (_: Exception) { startActivity(Intent(Intent.ACTION_VIEW, u)) }
+        }
+        binding.btnShare.setOnClickListener {
+            val msg = "Main Krishna Jarvis AI use kar raha hoon! Bahut awesome voice assistant hai, Telegram se join karo: https://t.me/+jro8wqGuzAdkNTM9"
+            startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, msg) }, "Krishna Jarvis AI Share karo"))
+        }
         binding.btnSettings.setOnClickListener { startActivity(Intent(this, SettingsActivity::class.java)) }
         binding.btnGrantPermissions.setOnClickListener { showPermWizard() }
         binding.btnMic.setOnClickListener { if (!continuousListening) startListening() else stopListening() }
-        binding.navHome.setOnClickListener { chatMode = false; binding.tvTranscript.maxLines = 3; binding.ivAvatar.animate().scaleX(1f).scaleY(1f).translationY(0f).setDuration(400).withEndAction { startFloat(1f, 0f) }.start() }
+        binding.navHome.setOnClickListener { chatMode = false; binding.tvTranscript.maxLines = 3; binding.ivAvatar.animate().scaleX(1f).scaleY(1f).translationY(0f).setDuration(400).withEndAction { startFloat(1f, 0f) }.start(); listOf(wave1, wave2).forEach { it?.animate()?.scaleX(1f)?.scaleY(1f)?.translationY(0f)?.alpha(0.32f)?.setDuration(400)?.start() } }
         binding.navHistory.setOnClickListener {
             val txt = if (history.isEmpty()) "Abhi koi baat-cheet history nahi hai." else history.joinToString("\n\n")
             AlertDialog.Builder(this).setTitle("History (Baat-Cheet)").setMessage(txt).setPositiveButton("Band", null).show()
@@ -231,6 +240,7 @@ class MainActivity : AppCompatActivity() {
         runOnUiThread {
             val up = -(binding.root.height * 0.24f)
             binding.ivAvatar.animate().scaleX(0.46f).scaleY(0.46f).translationY(up).setDuration(500).withEndAction { startFloat(0.46f, up) }.start()
+            listOf(wave1, wave2).forEach { it?.animate()?.scaleX(0.46f)?.scaleY(0.46f)?.translationY(up)?.alpha(0.0f)?.setDuration(400)?.start() }
             binding.tvTranscript.maxLines = 10; binding.tvTranscript.animate().translationY(-14f).setDuration(350).start()
         }
     }
