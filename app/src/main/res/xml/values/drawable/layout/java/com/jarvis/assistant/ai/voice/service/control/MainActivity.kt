@@ -4,14 +4,18 @@ import android.Manifest
 import android.animation.ObjectAnimator
 import android.animation.PropertyValuesHolder
 import android.animation.ValueAnimator
+import android.app.Dialog
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.media.AudioManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.PowerManager
 import android.provider.Settings
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
@@ -21,6 +25,9 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.animation.AccelerateDecelerateInterpolator
 import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
@@ -42,6 +49,7 @@ class MainActivity : AppCompatActivity() {
     private var continuousListening = false
     private var isSpeaking = false
     private var announcedAll = false
+    private var permDialog: Dialog? = null
     private lateinit var audioManager: AudioManager
     private var savedNotifVol = -1
     private var savedSystemVol = -1
@@ -52,7 +60,7 @@ class MainActivity : AppCompatActivity() {
 
     private val permLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
-    ) { refreshPerms() }
+    ) { refreshPerms(); if (permDialog?.isShowing == true) renderPermCards() }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -70,41 +78,189 @@ class MainActivity : AppCompatActivity() {
         binding.btnMenu.setOnClickListener { showMenu() }
         binding.btnEnergy.setOnClickListener { Toast.makeText(this, "Jarvis Energy: 1 • Ready!", Toast.LENGTH_SHORT).show() }
         binding.btnSettings.setOnClickListener { startActivity(Intent(this, SettingsActivity::class.java)) }
-        binding.btnGrantPermissions.setOnClickListener { askPermissions() }
+        binding.btnGrantPermissions.setOnClickListener { showPermWizard() }
         binding.btnMic.setOnClickListener { if (!continuousListening) startListening() else stopListening() }
         binding.btnSend.setOnClickListener {
             val t = binding.etCommand.text.toString().trim()
             if (t.isNotBlank()) { binding.etCommand.text?.clear(); runCommand(t) }
         }
 
-        val wake = "Ruko, main abhi neend se uthi hoon... Ab main tumko dekh pa rahi hoon! Allow button dabao, phir main sab fast karungi."
+        val wake = "Ruko, main abhi neend se uthi hoon... Pehle sab permissions allow kar do, phir main tumhara phone fast control karungi!"
         binding.tvTranscript.text = "JARVIS: $wake"
-        lifecycleScope.launch { delay(500); speakNow(wake) }
+        if (Prefs.get(this, "perms_confirmed") != "1") {
+            binding.root.post { showPermWizard() }
+        } else {
+            lifecycleScope.launch { delay(500); speakNow(wake) }
+        }
     }
 
-    override fun onResume() { super.onResume(); refreshPerms() }
+    override fun onResume() {
+        super.onResume(); refreshPerms()
+        if (permDialog?.isShowing == true) renderPermCards()
+    }
+
+    private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
+    private fun hasPerm(p: String) = ContextCompat.checkSelfPermission(this, p) == PackageManager.PERMISSION_GRANTED
+    private fun notifOk() = if (Build.VERSION.SDK_INT >= 33) hasPerm(Manifest.permission.POST_NOTIFICATIONS) else true
+    private fun batteryOk(): Boolean {
+        val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
+        return if (Build.VERSION.SDK_INT >= 23) pm.isIgnoringBatteryOptimizations(packageName) else true
+    }
+    private fun notifListenerOk(): Boolean {
+        val flat = Settings.Secure.getString(contentResolver, "enabled_notification_listeners").orEmpty()
+        return flat.contains(packageName)
+    }
+
+    private data class PermItem(val title: String, val desc: String, val ok: Boolean, val auto: Boolean, val onAllow: (() -> Unit)? = null)
+
+    private fun get18Perms(): List<PermItem> = listOf(
+        PermItem("Microphone", "Aapki awaaz sunne aur baat karne ke liye zaroori.", hasPerm(Manifest.permission.RECORD_AUDIO), false) {
+            permLauncher.launch(arrayOf(Manifest.permission.RECORD_AUDIO))
+        },
+        PermItem("Contacts", "WhatsApp message aur call me contact dhoondhne ke liye.", hasPerm(Manifest.permission.READ_CONTACTS), false) {
+            permLauncher.launch(arrayOf(Manifest.permission.READ_CONTACTS))
+        },
+        PermItem("Phone", "Seedha call lagane ke liye.", hasPerm(Manifest.permission.CALL_PHONE), false) {
+            permLauncher.launch(arrayOf(Manifest.permission.CALL_PHONE))
+        },
+        PermItem("Phone state", "Incoming call aane par caller ka naam batane ke liye.", hasPerm(Manifest.permission.READ_PHONE_STATE), false) {
+            permLauncher.launch(arrayOf(Manifest.permission.READ_PHONE_STATE))
+        },
+        PermItem("Call log", "Incoming call ka number pehchanne ke liye.", hasPerm(Manifest.permission.READ_CALL_LOG), false) {
+            permLauncher.launch(arrayOf(Manifest.permission.READ_CALL_LOG))
+        },
+        PermItem("Notifications", "Background me chalne aur status dikhane ke liye (Android 13+).", notifOk(), false) {
+            if (Build.VERSION.SDK_INT >= 33) permLauncher.launch(arrayOf(Manifest.permission.POST_NOTIFICATIONS))
+        },
+        PermItem("Battery optimization", "Jarvis background me band na ho, isliye exempt rakho.", batteryOk(), false) {
+            try { startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName"))) }
+            catch (_: Exception) { startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) }
+        },
+        PermItem("Accessibility", "Kisi bhi app ko dekhkar chalane, WhatsApp/Instagram auto-send ke liye.", JarvisAccessibilityService.instance != null, false) {
+            Toast.makeText(this, "Accessibility mein 'Krishna Jarvis AI Control' ON karein", Toast.LENGTH_LONG).show()
+            startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+        },
+        PermItem("Notification access", "WhatsApp aur Instagram message sender ka naam announce karne ke liye.", notifListenerOk(), false) {
+            startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+        },
+        PermItem("Internet", "Gemini AI API connection ke liye.", true, true),
+        PermItem("Modify audio settings", "Speaker, communication audio aur volume control ke liye.", true, true),
+        PermItem("Foreground service", "Session ko background me chalane ke liye.", true, true),
+        PermItem("Foreground microphone", "Background me microphone service chalane ke liye.", true, true),
+        PermItem("Foreground media projection", "Screen recording chalane ke liye.", true, true),
+        PermItem("Wake lock", "Screen/session ko zaroorat ke waqt active rakhne ke liye.", true, true),
+        PermItem("Wi-Fi state", "Wi-Fi on/off state dekhne ke liye.", true, true),
+        PermItem("Change Wi-Fi", "Wi-Fi on/off karne ki koshish ke liye.", true, true),
+        PermItem("Network state", "Mobile data/network state dekhne ke liye.", true, true)
+    )
+
+    private fun refreshPerms() {
+        val perms = get18Perms()
+        val ok = perms.count { it.ok }
+        binding.tvPermStatus.text = "Permissions: $ok / ${perms.size} allowed"
+        if (ok == perms.size && !announcedAll) {
+            announcedAll = true; lifecycleScope.launch { speakNow("Sabhi permissions ON ho gayi hain! Ab main bilkul ready hoon.") }
+        }
+    }
+
+    private fun showPermWizard() {
+        if (permDialog?.isShowing == true) { renderPermCards(); return }
+        permDialog = Dialog(this, android.R.style.Theme_Light_NoTitleBar_Fullscreen).apply { setCancelable(true) }
+        renderPermCards()
+        permDialog?.show()
+    }
+
+    private fun cardBg(fill: String, stroke: String, radius: Int = 20) = GradientDrawable().apply {
+        setColor(Color.parseColor(fill)); cornerRadius = dp(radius).toFloat(); setStroke(dp(1), Color.parseColor(stroke))
+    }
+
+    private fun renderPermCards() {
+        val dlg = permDialog ?: return
+        val perms = get18Perms()
+        val allowed = perms.count { it.ok }
+        val left = perms.size - allowed
+
+        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(Color.parseColor("#EDF2FF")) }
+        val header = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(18), dp(16), dp(10)) }
+        header.addView(TextView(this).apply {
+            text = "PERMISSIONS"; textSize = 18f; typeface = Typeface.DEFAULT_BOLD; letterSpacing = 0.18f; setTextColor(Color.parseColor("#0F172A"))
+        })
+        header.addView(TextView(this).apply {
+            text = "Jarvis ko chalane se pehle sab permissions alag-alag allow karo, phir confirm karo."
+            textSize = 11.5f; setTextColor(Color.parseColor("#475569")); setPadding(0, dp(4), 0, dp(6))
+        })
+        header.addView(TextView(this).apply {
+            text = "$allowed / ${perms.size} permissions allowed"; textSize = 13f; typeface = Typeface.DEFAULT_BOLD; setTextColor(Color.parseColor("#0F172A"))
+        })
+        header.addView(TextView(this).apply {
+            text = if (left > 0) "Baaki $left permissions allow karke confirm karo." else "Sabhi permissions allowed hain! Ab confirm karo."
+            textSize = 11.5f; typeface = Typeface.DEFAULT_BOLD; setTextColor(Color.parseColor(if (left > 0) "#D97706" else "#16A34A"))
+        })
+        root.addView(header)
+
+        val scroll = ScrollView(this).apply { layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f) }
+        val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(14), dp(4), dp(14), dp(14)) }
+        for (p in perms) {
+            val card = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL; background = cardBg("#F4F7FC", "#CBD5E1", 20); elevation = dp(3).toFloat()
+                setPadding(dp(14), dp(12), dp(14), dp(12))
+                layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(10) }
+            }
+            card.addView(TextView(this).apply { text = p.title; textSize = 13.5f; typeface = Typeface.DEFAULT_BOLD; setTextColor(Color.parseColor("#0F172A")) })
+            card.addView(TextView(this).apply { text = p.desc; textSize = 11.5f; setTextColor(Color.parseColor("#475569")); setPadding(0, dp(2), 0, dp(6)) })
+            card.addView(TextView(this).apply {
+                text = when { p.auto -> "Auto allowed"; p.ok -> "Allowed"; else -> "Not allowed" }
+                textSize = 11.5f; typeface = Typeface.DEFAULT_BOLD; setTextColor(Color.parseColor(if (p.ok) "#16A34A" else "#DC2626"))
+            })
+            if (!p.auto) {
+                card.addView(TextView(this).apply {
+                    text = if (p.ok) "ALLOWED ✓" else "ALLOW"; textSize = 12f; typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER
+                    setTextColor(Color.parseColor(if (p.ok) "#64748B" else "#0F172A"))
+                    background = cardBg(if (p.ok) "#E5ECF5" else "#EDF4FC", "#94A3B8", 22); elevation = if (p.ok) 0f else dp(2).toFloat()
+                    setPadding(0, dp(10), 0, dp(10))
+                    layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) }
+                    if (!p.ok) setOnClickListener { p.onAllow?.invoke() }
+                })
+            }
+            list.addView(card)
+        }
+        scroll.addView(list)
+        root.addView(scroll)
+
+        val footer = LinearLayout(this).apply { setPadding(dp(14), dp(8), dp(14), dp(14)); setBackgroundColor(Color.parseColor("#E6EEFC")) }
+        footer.addView(TextView(this).apply {
+            text = "CONFIRM & CONTINUE"; textSize = 13f; typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER; letterSpacing = 0.08f
+            setTextColor(Color.parseColor("#0F172A")); background = cardBg("#EDF4FC", "#94A3B8", 24); elevation = dp(4).toFloat()
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48))
+            setOnClickListener {
+                Prefs.put(this@MainActivity, "perms_confirmed", "1")
+                dlg.dismiss(); refreshPerms()
+                lifecycleScope.launch { speakNow("Main bilkul ready hoon Krishna!") }
+            }
+        })
+        root.addView(footer)
+        dlg.setContentView(root)
+    }
 
     private fun showMenu() {
-        val items = arrayOf("🔑 API Key Setting", "🛡️ Permissions Allow", "👧 Ladki ki Awaaz (3)", "👦 Ladke ki Awaaz (2)", "🧹 Full Girl Mode", "ℹ️ About Jarvis")
+        val items = arrayOf("🔑 API Key / Settings", "🎙️ Voice Changer (6 Awaaz / Venom)", "🛡️ Permissions (${binding.tvPermStatus.text})", "🧹 Full Girl Mode", "ℹ️ About Jarvis")
         AlertDialog.Builder(this).setTitle("Jarvis Menu").setItems(items) { _, i ->
             when (i) {
-                0 -> startActivity(Intent(this, SettingsActivity::class.java))
-                1 -> askPermissions()
-                2 -> pickVoice(true)
-                3 -> pickVoice(false)
-                4 -> resetFullGirl()
-                5 -> lifecycleScope.launch { speakNow("Mujhe Krishna ne banaya hai. Unhone bahut dimaag aur mehnat se mujhe banaya hai.") }
+                0, 1 -> startActivity(Intent(this, SettingsActivity::class.java))
+                2 -> showPermWizard()
+                3 -> resetFullGirl()
+                4 -> lifecycleScope.launch { speakNow("Mujhe Krishna ne banaya hai. Unhone bahut dimaag se aur mehnat karke mujhe banaya hai.") }
             }
         }.show()
     }
 
     private fun pickVoice(isFemale: Boolean) {
         val list = ElevenLabsTts.BUILT_IN_VOICES.filter { it.isFemale == isFemale }
-        AlertDialog.Builder(this).setTitle(if (isFemale) "Ladki ki Awaaz" else "Ladke ki Awaaz")
+        AlertDialog.Builder(this).setTitle(if (isFemale) "Ladki ki Awaaz" else "Ladke / Venom Awaaz")
             .setItems(list.map { it.label }.toTypedArray()) { _, i ->
                 Prefs.put(this, Prefs.KEY_GENDER, list[i].id)
                 Toast.makeText(this, "Active: ${list[i].label}", Toast.LENGTH_SHORT).show()
-                lifecycleScope.launch { speakNow("Hello babu, shona, kya kholoon tumhare liye?") }
+                lifecycleScope.launch { speakNow("Hello Krishna, kya kholoon tumhare liye?") }
             }.show()
     }
 
@@ -172,9 +328,7 @@ class MainActivity : AppCompatActivity() {
             micPulse = ObjectAnimator.ofPropertyValuesHolder(binding.btnMic, sx, sy).apply {
                 duration = 550; repeatCount = ValueAnimator.INFINITE; repeatMode = ValueAnimator.REVERSE; start()
             }
-        } else if (!on) {
-            micPulse?.cancel(); micPulse = null; binding.btnMic.scaleX = 1f; binding.btnMic.scaleY = 1f
-        }
+        } else if (!on) { micPulse?.cancel(); micPulse = null; binding.btnMic.scaleX = 1f; binding.btnMic.scaleY = 1f }
     }
 
     private fun muteBeep(mute: Boolean) {
@@ -191,93 +345,6 @@ class MainActivity : AppCompatActivity() {
         } catch (_: Exception) {}
     }
 
-    private fun hasPerm(p: String) = ContextCompat.checkSelfPermission(this, p) == PackageManager.PERMISSION_GRANTED
-
-    private fun refreshPerms() {
-        val m = hasPerm(Manifest.permission.RECORD_AUDIO); val c = hasPerm(Manifest.permission.CALL_PHONE)
-        val s = hasPerm(Manifest.permission.SEND_SMS); val r = hasPerm(Manifest.permission.READ_CONTACTS)
-        val a = JarvisAccessibilityService.instance != null
-        binding.tvPermStatus.text = "Mic:${if (m) "ON" else "OFF"} Call:${if (c) "ON" else "OFF"} SMS:${if (s) "ON" else "OFF"} Name:${if (r) "ON" else "OFF"} Ctrl:${if (a) "ON" else "OFF"}"
-        if (m && c && s && r && a && !announcedAll) {
-            announcedAll = true; lifecycleScope.launch { speakNow("Sab permission ON hain! Ab main tezi se kaam karungi.") }
-        }
-    }
-
-    private fun askPermissions() {
-        val perms = mutableListOf(Manifest.permission.RECORD_AUDIO, Manifest.permission.CALL_PHONE, Manifest.permission.SEND_SMS, Manifest.permission.READ_CONTACTS)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) perms.add(Manifest.permission.ANSWER_PHONE_CALLS)
-        when {
-            perms.any { !hasPerm(it) } -> { lifecycleScope.launch { speakNow("Mic, Call, SMS aur Contacts sab Allow karo.") }; permLauncher.launch(perms.toTypedArray()) }
-            !Settings.canDrawOverlays(this) -> { startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))) }
-            JarvisAccessibilityService.instance == null -> { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
-            else -> lifecycleScope.launch { speakNow("Sabhi permissions pehle se ON hain!") }
-        }
-    }
-
     private fun startListening() {
-        if (!hasPerm(Manifest.permission.RECORD_AUDIO)) { askPermissions(); return }
-        enterChatMode(); continuousListening = true; setGlow(true); binding.tvStatus.text = "ON • Sun rahi hoon..."; listenOnce()
-    }
-
-    private fun stopListening() {
-        continuousListening = false; setGlow(false); muteBeep(false); speechRecognizer?.destroy(); speechRecognizer = null
-        binding.tvStatus.text = "Band hai • Mic dabao"
-    }
-
-    private fun listenOnce() {
-        if (!continuousListening || isSpeaking || !SpeechRecognizer.isRecognitionAvailable(this)) return
-        runOnUiThread {
-            muteBeep(true); speechRecognizer?.destroy()
-            speechRecognizer = SpeechRecognizer.createSpeechRecognizer(this).apply {
-                setRecognitionListener(object : RecognitionListener {
-                    override fun onReadyForSpeech(params: Bundle?) { binding.tvStatus.text = "Fast Sun rahi hoon..." }
-                    override fun onBeginningOfSpeech() {}
-                    override fun onRmsChanged(rmsdB: Float) {}
-                    override fun onBufferReceived(buffer: ByteArray?) {}
-                    override fun onEndOfSpeech() { binding.tvStatus.text = "Jawab la rahi hoon..." }
-                    override fun onPartialResults(p: Bundle?) {}
-                    override fun onEvent(t: Int, p: Bundle?) {}
-                    override fun onError(e: Int) { if (continuousListening && !isSpeaking) lifecycleScope.launch { delay(180); listenOnce() } }
-                    override fun onResults(res: Bundle?) {
-                        val sp = res?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
-                        if (sp.isNotBlank()) runCommand(sp)
-                        else if (continuousListening && !isSpeaking) lifecycleScope.launch { delay(150); listenOnce() }
-                    }
-                })
-            }
-            val i = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                putExtra(RecognizerIntent.EXTRA_LANGUAGE, "hi-IN")
-                putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
-            }
-            speechRecognizer?.startListening(i)
-        }
-    }
-
-    private fun runCommand(cmd: String) {
-        enterChatMode(); binding.tvStatus.text = "Soch rahi hoon..."
-        history.add("YOU: $cmd"); if (history.size > 6) history.removeAt(0)
-        binding.tvTranscript.text = history.joinToString("\n\n") + "\n\nJARVIS: ..."
-        lifecycleScope.launch {
-            val resp = GeminiClient.ask(Prefs.get(this@MainActivity, Prefs.KEY_GEMINI), cmd)
-            val result = DeviceController.execute(this@MainActivity, resp.action, resp.target)
-            val reply = if (result.isNotBlank()) result else resp.reply
-            history.add("JARVIS: $reply"); if (history.size > 6) history.removeAt(0)
-            binding.tvTranscript.text = history.joinToString("\n\n")
-            binding.tvStatus.text = "Done: ${resp.action}"
-            speakNow(reply)
-            if (continuousListening) { delay(300); listenOnce() } else binding.tvStatus.text = "Ready • Mic dabao"
-        }
-    }
-
-    private suspend fun speakNow(text: String) {
-        isSpeaking = true; setGlow(true); muteBeep(false)
-        tts.speak(text, "", "", Prefs.get(this@MainActivity, Prefs.KEY_GENDER, "female_1"))
-        isSpeaking = false; if (!continuousListening) setGlow(false)
-    }
-
-    override fun onDestroy() {
-        continuousListening = false; idleAnimator?.cancel(); micPulse?.cancel()
-        muteBeep(false); speechRecognizer?.destroy(); tts.release(); super.onDestroy()
-    }
-}
+        if (!hasPerm(Manifest.permission.RECORD_AUDIO)) { showPermWizard(); return }
+        enterChatMode(); continuousListening = true; setGlow(true); binding.tvStatus.text = "ON • 
