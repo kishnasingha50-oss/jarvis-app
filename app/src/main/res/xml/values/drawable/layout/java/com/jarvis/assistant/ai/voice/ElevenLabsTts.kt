@@ -18,6 +18,7 @@ import okhttp3.Request
 import okhttp3.Response
 import okhttp3.WebSocket
 import okhttp3.WebSocketListener
+import okio.ByteString
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.concurrent.TimeUnit
@@ -80,7 +81,9 @@ class ElevenLabsTts(private val context: Context) {
             )
             .setBufferSizeInBytes(minBuf)
             .setTransferMode(AudioTrack.MODE_STREAM)
-            .build()
+            .build().apply {
+                try { setVolume(1.0f) } catch (_: Exception) {}
+            }
     }
 
     private fun stopCurrent() {
@@ -97,13 +100,14 @@ class ElevenLabsTts(private val context: Context) {
             return
         }
         val preset = resolvePreset(gender)
-        val modelName = Prefs.get(context, "gemini_model", "gemini-4-live").trim()
-            .ifBlank { "gemini-4-live" }.removePrefix("models/")
+        val savedModel = Prefs.get(context, "gemini_model", "gemini-4-live").trim().removePrefix("models/")
+        val modelName = if (savedModel.lowercase().contains("live")) savedModel else "gemini-4-live"
 
         withContext(Dispatchers.IO) {
             stopCurrent()
             val done = CompletableDeferred<Unit>()
             var gotAudio = false
+            var stage = "connecting"
             val track = makeAudioTrack()
             activeTrack = track
             try { track.play() } catch (_: Exception) {}
@@ -113,6 +117,7 @@ class ElevenLabsTts(private val context: Context) {
 
             val ws = client.newWebSocket(req, object : WebSocketListener() {
                 override fun onOpen(webSocket: WebSocket, response: Response) {
+                    stage = "setup_sent"
                     val style = if (preset.stylePrompt.isNotBlank()) preset.stylePrompt else "Speak naturally and warmly in Hindi/Hinglish. "
                     val setup = JSONObject().put("setup", JSONObject().apply {
                         put("model", "models/$modelName")
@@ -129,12 +134,24 @@ class ElevenLabsTts(private val context: Context) {
                     webSocket.send(setup.toString())
                 }
 
+                override fun onMessage(webSocket: WebSocket, bytes: ByteString) {
+                    onMessage(webSocket, bytes.utf8())
+                }
+
                 override fun onMessage(webSocket: WebSocket, message: String) {
                     try {
                         val root = JSONObject(message)
                         if (root.has("setupComplete")) {
+                            stage = "text_sent"
                             val input = JSONObject().put("realtimeInput", JSONObject().put("text", text))
                             webSocket.send(input.toString())
+                            return
+                        }
+                        val err = root.optJSONObject("error")
+                        if (err != null) {
+                            stage = "api_error"
+                            showToast("Gemini Live: ${err.optString("message", "error")}")
+                            if (!done.isCompleted) done.complete(Unit)
                             return
                         }
                         val server = root.optJSONObject("serverContent") ?: return
@@ -146,6 +163,7 @@ class ElevenLabsTts(private val context: Context) {
                                 if (b64.isNotBlank()) {
                                     val pcm = Base64.decode(b64, Base64.DEFAULT)
                                     gotAudio = true
+                                    stage = "audio_ok"
                                     try { track.write(pcm, 0, pcm.size) } catch (_: Exception) {}
                                 }
                             }
@@ -153,20 +171,28 @@ class ElevenLabsTts(private val context: Context) {
                         if (server.optBoolean("turnComplete", false)) {
                             if (!done.isCompleted) done.complete(Unit)
                         }
-                    } catch (_: Exception) {}
+                    } catch (e: Exception) {
+                        stage = "parse_err:${e.message}"
+                    }
                 }
 
                 override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
-                    if (!gotAudio) showToast("Gemini Live error: ${response?.code ?: ""} ${t.message ?: "Internet/Key check karo"}")
+                    stage = "fail:${response?.code ?: ""}"
+                    if (!gotAudio) showToast("Voice fail (${response?.code ?: ""}): ${t.message ?: "Internet/Key check"}")
                     if (!done.isCompleted) done.complete(Unit)
                 }
 
                 override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
+                    stage = "closed:$code"
+                    if (!gotAudio && code != 1000) showToast("Voice band ($code): $reason")
                     if (!done.isCompleted) done.complete(Unit)
                 }
             })
             activeSocket = ws
-            withTimeoutOrNull(25000L) { done.await() }
+            withTimeoutOrNull(20000L) { done.await() }
+            if (!gotAudio) {
+                showToast("Voice nahi aayi [$stage] ($modelName)")
+            }
             try { ws.close(1000, "done") } catch (_: Exception) {}
             try { Thread.sleep(250) } catch (_: Exception) {}
             try { track.stop(); track.release() } catch (_: Exception) {}
