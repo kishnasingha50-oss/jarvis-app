@@ -40,6 +40,7 @@ class SettingsActivity : AppCompatActivity() {
 
         binding.etJarvisName.setText(Prefs.get(this, "jarvis_name", "Jarvis"))
         binding.etGeminiKey.setText(Prefs.get(this, Prefs.KEY_GEMINI))
+        binding.etElevenKey.setText(Prefs.get(this, Prefs.KEY_ELEVEN))
         binding.etModelName.setText(Prefs.get(this, "gemini_model", "gemini-2.5-flash"))
         binding.etSystemPrompt.setText(Prefs.get(this, "system_prompt", "Tum helpful voice assistant ho. Mujhe Krishna ne banaya hai."))
         updateVoiceLabel()
@@ -53,6 +54,9 @@ class SettingsActivity : AppCompatActivity() {
         }
         binding.btnGetApiKey.setOnClickListener {
             startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://aistudio.google.com/app/apikey")))
+        }
+        binding.btnGetElevenKey.setOnClickListener {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://elevenlabs.io/app/settings/api-keys")))
         }
         binding.btnVoiceChanger.setOnClickListener { showVoiceDialog() }
         binding.btnOpenAccessibility.setOnClickListener {
@@ -77,6 +81,7 @@ class SettingsActivity : AppCompatActivity() {
 
         Prefs.put(this, "jarvis_name", name)
         Prefs.put(this, Prefs.KEY_GEMINI, key)
+        Prefs.put(this, Prefs.KEY_ELEVEN, binding.etElevenKey.text.toString().trim())
         Prefs.put(this, "gemini_model", model)
         Prefs.put(this, "system_prompt", prompt)
 
@@ -159,7 +164,6 @@ class SettingsActivity : AppCompatActivity() {
 
     override fun onDestroy() { tts.release(); super.onDestroy() }
 }
-
 
 class JarvisNotificationService : android.service.notification.NotificationListenerService() {
     override fun onNotificationPosted(sbn: android.service.notification.StatusBarNotification?) {}
