@@ -45,11 +45,22 @@ jobs:
           copy_one "activity_settings.xml" "_stage/res/layout/activity_settings.xml"
           copy_one "bg_card.xml" "_stage/res/drawable/bg_card.xml"
           copy_one "bg_mic_circle.xml" "_stage/res/drawable/bg_mic_circle.xml"
-          copy_one "jarvis_girl.png" "_stage/res/drawable/jarvis_girl.png"
           copy_one "colors.xml" "_stage/res/values/colors.xml"
           copy_one "strings.xml" "_stage/res/values/strings.xml"
           copy_one "themes.xml" "_stage/res/values/themes.xml"
           copy_one "accessibility_service_config.xml" "_stage/res/xml/accessibility_service_config.xml"
+
+          img=$(find . -maxdepth 15 -type f \( -iname "*jarvis*.png" -o -iname "*jarvis*.jpg" -o -iname "*jarvis*.jpeg" -o -iname "*jarvis*.webp" -o -iname "*.png" -o -iname "*.jpg" -o -iname "*.jpeg" -o -iname "*.webp" \) ! -path "./.git/*" ! -path "./_stage/*" | head -n 1)
+          if [ -n "$img" ]; then
+            ext="${img##*.}"
+            ext=$(echo "$ext" | tr '[:upper:]' '[:lower:]')
+            if [ "$ext" = "jpeg" ]; then ext="jpg"; fi
+            cp "$img" "_stage/res/drawable/jarvis_girl.$ext"
+            echo "Copied image $img -> _stage/res/drawable/jarvis_girl.$ext"
+          else
+            echo "ERROR: No image file found in repo!"
+            exit 1
+          fi
 
           rm -rf app/src/main
           mkdir -p app/src/main
