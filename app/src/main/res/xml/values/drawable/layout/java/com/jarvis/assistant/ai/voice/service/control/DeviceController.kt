@@ -94,12 +94,14 @@ object DeviceController {
         }
     }
 
-    private fun setTorch(context: Context, on: Boolean): String = try {
-        val cm = context.getSystemService(Context.CAMERA_SERVICE) as CameraManager
-        val id = cm.cameraIdList.firstOrNull() ?: return "Torch camera nahi mila."
-        cm.setTorchMode(id, on)
-        if (on) "Torch ON kar diya!" else "Torch band kar diya!"
-    } catch (_: Exception) { "Torch control mein dikkat aayi." }
+    private fun setTorch(context: Context, on: Boolean): String {
+        return try {
+            val cm = context.getSystemService(Context.CAMERA_SERVICE) as CameraManager
+            val id = cm.cameraIdList.firstOrNull() ?: return "Torch camera nahi mila."
+            cm.setTorchMode(id, on)
+            if (on) "Torch ON kar diya!" else "Torch band kar diya!"
+        } catch (_: Exception) { "Torch control mein dikkat aayi." }
+    }
 
     private fun openCamera(context: Context): String = try {
         context.startActivity(Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) })
