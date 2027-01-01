@@ -84,10 +84,13 @@ class MainActivity : AppCompatActivity() {
         binding.btnSettings.setOnClickListener { startActivity(Intent(this, SettingsActivity::class.java)) }
         binding.btnGrantPermissions.setOnClickListener { showPermWizard() }
         binding.btnMic.setOnClickListener { if (!continuousListening) startListening() else stopListening() }
-        binding.btnSend.setOnClickListener {
-            val t = binding.etCommand.text.toString().trim()
-            if (t.isNotBlank()) { binding.etCommand.text?.clear(); runCommand(t) }
+        binding.navHome.setOnClickListener { chatMode = false; binding.tvTranscript.maxLines = 3; binding.ivAvatar.animate().scaleX(1f).scaleY(1f).translationY(0f).setDuration(400).withEndAction { startFloat(1f, 0f) }.start() }
+        binding.navHistory.setOnClickListener {
+            val txt = if (history.isEmpty()) "Abhi koi baat-cheet history nahi hai." else history.joinToString("\n\n")
+            AlertDialog.Builder(this).setTitle("History (Baat-Cheet)").setMessage(txt).setPositiveButton("Band", null).show()
         }
+        binding.navVoice.setOnClickListener { pickAllVoices() }
+        binding.navSettings.setOnClickListener { startActivity(Intent(this, SettingsActivity::class.java)) }
         val wake = "Ruko, main abhi neend se uthi hoon... Pehle sab permissions allow kar do!"
         binding.tvTranscript.text = "JARVIS: $wake"
         if (Prefs.get(this, "perms_confirmed") != "1") binding.root.post { showPermWizard() }
@@ -189,6 +192,17 @@ class MainActivity : AppCompatActivity() {
         root.addView(ftr); dlg.setContentView(root)
     }
 
+    private fun pickAllVoices() {
+        val voices = ElevenLabsTts.BUILT_IN_VOICES
+        var sel = voices.indexOfFirst { it.id == Prefs.get(this, Prefs.KEY_GENDER, "female_1") }.coerceAtLeast(0)
+        AlertDialog.Builder(this).setTitle("Tap karke Suno, phir SET karo")
+            .setSingleChoiceItems(voices.map { it.label }.toTypedArray(), sel) { _, i ->
+                sel = i; lifecycleScope.launch { tts.speak(voices[i].previewLine, "", "", voices[i].id) }
+            }
+            .setPositiveButton("SET KARO") { d, _ -> Prefs.put(this, Prefs.KEY_GENDER, voices[sel].id); Toast.makeText(this, "Set: ${voices[sel].label}", Toast.LENGTH_SHORT).show(); d.dismiss() }
+            .setNegativeButton("Band", null).show()
+    }
+
     private fun pickVoice(f: Boolean) {
         val list = ElevenLabsTts.BUILT_IN_VOICES.filter { it.isFemale == f }
         AlertDialog.Builder(this).setTitle(if (f) "Ladki ki Awaaz" else "Ladke / Venom Awaaz").setItems(list.map { it.label }.toTypedArray()) { _, i ->
@@ -258,13 +272,13 @@ class MainActivity : AppCompatActivity() {
 
     private fun muteBeep(mute: Boolean) {
         try {
-            if (mute) { if (savedNotifVol < 0) savedNotifVol = audioManager.getStreamVolume(AudioManager.STREAM_NOTIFICATION); if (savedSystemVol < 0) savedSystemVol = audioManager.getStreamVolume(AudioManager.STREAM_SYSTEM); audioManager.setStreamVolume(AudioManager.STREAM_NOTIFICATION, 0, 0); audioManager.setStreamVolume(AudioManager.STREAM_SYSTEM, 0, 0) }
-            else { if (savedNotifVol >= 0) { audioManager.setStreamVolume(AudioManager.STREAM_NOTIFICATION, savedNotifVol, 0); savedNotifVol = -1 }; if (savedSystemVol >= 0) { audioManager.setStreamVolume(AudioManager.STREAM_SYSTEM, savedSystemVol, 0); savedSystemVol = -1 } }
-        } catch (_: Exception) {}
+        if (mute) { if (savedNotifVol < 0) savedNotifVol = audioManager.getStreamVolume(AudioManager.STREAM_NOTIFICATION); if (savedSystemVol < 0) savedSystemVol = audioManager.getStreamVolume(AudioManager.STREAM_SYSTEM); audioManager.setStreamVolume(AudioManager.STREAM_NOTIFICATION, 0, 0); audioManager.setStreamVolume(AudioManager.STREAM_SYSTEM, 0, 0) }
+        else { if (savedNotifVol >= 0) { audioManager.setStreamVolume(AudioManager.STREAM_NOTIFICATION, savedNotifVol, 0); savedNotifVol = -1 }; if (savedSystemVol >= 0) { audioManager.setStreamVolume(AudioManager.STREAM_SYSTEM, savedSystemVol, 0); savedSystemVol = -1 } }
+    } catch (_: Exception) {}
     }
 
-    private fun startListening() { if (!hasPerm(Manifest.permission.RECORD_AUDIO)) { showPermWizard(); return }; enterChatMode(); continuousListening = true; setGlow(true); binding.tvStatus.text = "ON • Sun rahi hoon..."; listenOnce() }
-    private fun stopListening() { continuousListening = false; setGlow(false); muteBeep(false); speechRecognizer?.destroy(); speechRecognizer = null; binding.tvStatus.text = "Band hai • Mic dabao" }
+    private fun startListening() { if (!hasPerm(Manifest.permission.RECORD_AUDIO)) { showPermWizard(); return }; continuousListening = true; setGlow(true); binding.tvStatus.text = "Sun raha hoon..."; binding.tvStatus.setTextColor(Color.parseColor("#16A34A")); lifecycleScope.launch { speakNow("Main sun raha hoon!"); listenOnce() } }
+    private fun stopListening() { continuousListening = false; setGlow(false); muteBeep(false); speechRecognizer?.destroy(); speechRecognizer = null; binding.tvStatus.text = "OFF"; binding.tvStatus.setTextColor(Color.parseColor("#DC2626")) }
 
     private fun listenOnce() {
         if (!continuousListening || isSpeaking || !SpeechRecognizer.isRecognitionAvailable(this)) return
@@ -272,7 +286,7 @@ class MainActivity : AppCompatActivity() {
             muteBeep(true); speechRecognizer?.destroy()
             speechRecognizer = SpeechRecognizer.createSpeechRecognizer(this).apply {
                 setRecognitionListener(object : RecognitionListener {
-                    override fun onReadyForSpeech(p: Bundle?) { binding.tvStatus.text = "Fast Sun rahi hoon..." }
+                    override fun onReadyForSpeech(p: Bundle?) { binding.tvStatus.text = "Sun raha hoon..." }
                     override fun onBeginningOfSpeech() {}
                     override fun onRmsChanged(r: Float) { val k = (1f + (r.coerceIn(0f, 10f) / 30f)); wave1?.scaleX = k; wave1?.scaleY = k; wave2?.scaleX = k + 0.1f; wave2?.scaleY = k + 0.1f }
                     override fun onBufferReceived(b: ByteArray?) {}
@@ -295,10 +309,10 @@ class MainActivity : AppCompatActivity() {
             val resp = GeminiClient.ask(Prefs.get(this@MainActivity, Prefs.KEY_GEMINI), cmd)
             val result = DeviceController.execute(this@MainActivity, resp.action, resp.target)
             val reply = if (result.isNotBlank()) result else resp.reply
-            history.add("JARVIS: $reply"); if (history.size > 6) history.removeAt(0)
+            history.add("JARVIS: $reply"); Prefs.put(this@MainActivity, "chat_logs", history.joinToString("\n\n"))
             binding.tvTranscript.text = history.joinToString("\n\n"); binding.tvStatus.text = "Done: ${resp.action}"
             speakNow(reply)
-            if (continuousListening) { delay(300); listenOnce() } else binding.tvStatus.text = "Ready • Mic dabao"
+            if (continuousListening) { delay(300); listenOnce() } else { binding.tvStatus.text = "OFF"; binding.tvStatus.setTextColor(Color.parseColor("#DC2626")) }
         }
     }
 
