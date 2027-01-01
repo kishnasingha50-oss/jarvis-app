@@ -241,10 +241,12 @@ class MainActivity : AppCompatActivity() {
         else if (!on) { micPulse?.cancel(); micPulse = null; binding.btnMic.scaleX = 1f; binding.btnMic.scaleY = 1f }
     }
 
-    private fun muteBeep(mute: Boolean) = try {
-        if (mute) { if (savedNotifVol < 0) savedNotifVol = audioManager.getStreamVolume(AudioManager.STREAM_NOTIFICATION); if (savedSystemVol < 0) savedSystemVol = audioManager.getStreamVolume(AudioManager.STREAM_SYSTEM); audioManager.setStreamVolume(AudioManager.STREAM_NOTIFICATION, 0, 0); audioManager.setStreamVolume(AudioManager.STREAM_SYSTEM, 0, 0) }
-        else { if (savedNotifVol >= 0) { audioManager.setStreamVolume(AudioManager.STREAM_NOTIFICATION, savedNotifVol, 0); savedNotifVol = -1 }; if (savedSystemVol >= 0) { audioManager.setStreamVolume(AudioManager.STREAM_SYSTEM, savedSystemVol, 0); savedSystemVol = -1 } }
-    } catch (_: Exception) {}
+    private fun muteBeep(mute: Boolean) {
+        try {
+            if (mute) { if (savedNotifVol < 0) savedNotifVol = audioManager.getStreamVolume(AudioManager.STREAM_NOTIFICATION); if (savedSystemVol < 0) savedSystemVol = audioManager.getStreamVolume(AudioManager.STREAM_SYSTEM); audioManager.setStreamVolume(AudioManager.STREAM_NOTIFICATION, 0, 0); audioManager.setStreamVolume(AudioManager.STREAM_SYSTEM, 0, 0) }
+            else { if (savedNotifVol >= 0) { audioManager.setStreamVolume(AudioManager.STREAM_NOTIFICATION, savedNotifVol, 0); savedNotifVol = -1 }; if (savedSystemVol >= 0) { audioManager.setStreamVolume(AudioManager.STREAM_SYSTEM, savedSystemVol, 0); savedSystemVol = -1 } }
+        } catch (_: Exception) {}
+    }
 
     private fun startListening() { if (!hasPerm(Manifest.permission.RECORD_AUDIO)) { showPermWizard(); return }; enterChatMode(); continuousListening = true; setGlow(true); binding.tvStatus.text = "ON • Sun rahi hoon..."; listenOnce() }
     private fun stopListening() { continuousListening = false; setGlow(false); muteBeep(false); speechRecognizer?.destroy(); speechRecognizer = null; binding.tvStatus.text = "Band hai • Mic dabao" }
@@ -274,4 +276,17 @@ class MainActivity : AppCompatActivity() {
         enterChatMode(); binding.tvStatus.text = "Soch rahi hoon..."
         history.add("YOU: $cmd"); if (history.size > 6) history.removeAt(0)
         binding.tvTranscript.text = history.joinToString("\n\n") + "\n\nJARVIS: ..."
-        
+        lifecycleScope.launch {
+            val resp = GeminiClient.ask(Prefs.get(this@MainActivity, Prefs.KEY_GEMINI), cmd)
+            val result = DeviceController.execute(this@MainActivity, resp.action, resp.target)
+            val reply = if (result.isNotBlank()) result else resp.reply
+            history.add("JARVIS: $reply"); if (history.size > 6) history.removeAt(0)
+            binding.tvTranscript.text = history.joinToString("\n\n"); binding.tvStatus.text = "Done: ${resp.action}"
+            speakNow(reply)
+            if (continuousListening) { delay(300); listenOnce() } else binding.tvStatus.text = "Ready • Mic dabao"
+        }
+    }
+
+    private suspend fun speakNow(text: String) { isSpeaking = true; setGlow(true); muteBeep(false); tts.speak(text, "", "", Prefs.get(this@MainActivity, Prefs.KEY_GENDER, "female_1")); isSpeaking = false; if (!continuousListening) setGlow(false) }
+    override fun onDestroy() { permDialog?.dismiss(); continuousListening = false; idleAnimator?.cancel(); micPulse?.cancel(); muteBeep(false); speechRecognizer?.destroy(); tts.release(); super.onDestroy() }
+}
