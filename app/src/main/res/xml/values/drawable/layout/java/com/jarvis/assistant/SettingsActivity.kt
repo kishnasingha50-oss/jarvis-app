@@ -1,5 +1,7 @@
 package com.jarvis.assistant
 
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
@@ -14,16 +16,19 @@ class SettingsActivity : AppCompatActivity() {
         setContentView(binding.root)
 
         binding.etGeminiKey.setText(Prefs.get(this, Prefs.KEY_GEMINI))
-        binding.etElevenKey.setText(Prefs.get(this, Prefs.KEY_ELEVEN))
-        binding.etFemaleVoiceId.setText(Prefs.get(this, Prefs.KEY_VOICE_FEMALE))
-        binding.etMaleVoiceId.setText(Prefs.get(this, Prefs.KEY_VOICE_MALE))
+
+        binding.btnGetApiKey.setOnClickListener {
+            val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://aistudio.google.com/app/apikey"))
+            startActivity(intent)
+        }
 
         binding.btnSave.setOnClickListener {
-            Prefs.put(this, Prefs.KEY_GEMINI, binding.etGeminiKey.text.toString().trim())
-            Prefs.put(this, Prefs.KEY_ELEVEN, binding.etElevenKey.text.toString().trim())
-            Prefs.put(this, Prefs.KEY_VOICE_FEMALE, binding.etFemaleVoiceId.text.toString().trim())
-            Prefs.put(this, Prefs.KEY_VOICE_MALE, binding.etMaleVoiceId.text.toString().trim())
-            Toast.makeText(this, "Settings saved!", Toast.LENGTH_SHORT).show()
+            val key = binding.etGeminiKey.text.toString().trim()
+            Prefs.put(this, Prefs.KEY_GEMINI, key)
+            Prefs.put(this, Prefs.KEY_ELEVEN, "")
+            Prefs.put(this, Prefs.KEY_VOICE_FEMALE, "")
+            Prefs.put(this, Prefs.KEY_VOICE_MALE, "")
+            Toast.makeText(this, "Google Gemini API Key saved!", Toast.LENGTH_SHORT).show()
             finish()
         }
     }
