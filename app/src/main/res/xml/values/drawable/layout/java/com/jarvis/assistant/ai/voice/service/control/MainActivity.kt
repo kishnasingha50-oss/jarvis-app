@@ -41,18 +41,18 @@ class MainActivity : AppCompatActivity() {
     private var speechRecognizer: SpeechRecognizer? = null
     private var continuousListening = false
     private var isSpeaking = false
-    private var announcedAllPermissions = false
+    private var announcedAll = false
     private lateinit var audioManager: AudioManager
     private var savedNotifVol = -1
     private var savedSystemVol = -1
     private var idleAnimator: ObjectAnimator? = null
-    private var micPulseAnimator: ObjectAnimator? = null
-    private var chatModeActive = false
-    private val chatHistory = mutableListOf<String>()
+    private var micPulse: ObjectAnimator? = null
+    private var chatMode = false
+    private val history = mutableListOf<String>()
 
     private val permLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
-    ) { refreshPermissionsUi() }
+    ) { refreshPerms() }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -60,238 +60,121 @@ class MainActivity : AppCompatActivity() {
         setContentView(binding.root)
         tts = ElevenLabsTts(this)
         audioManager = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        playWakeUpIntro()
 
-        playWakeUpEyelidIntro()
+        if (Prefs.get(this, Prefs.KEY_GENDER, "female_1").startsWith("male")) binding.rbMale.isChecked = true
+        else binding.rbFemale.isChecked = true
 
-        val savedVoice = Prefs.get(this, Prefs.KEY_GENDER, "female_1")
-        if (savedVoice.startsWith("male")) {
-            binding.rbMale.isChecked = true
-        } else {
-            binding.rbFemale.isChecked = true
-        }
-
-        binding.rbFemale.setOnClickListener { showVoicePicker(isFemale = true) }
-        binding.rbMale.setOnClickListener { showVoicePicker(isFemale = false) }
-
-        val wakeSpeech = "Ruko, main abhi neend se uthi hoon. Ek minute ruko... Bas haan, ab main tumko dekh pa rahi hoon! Kya karna hai mere ko batao? Pehle sab permission allow kar do, phir main tumhara mobile aur apps control karungi, tumhare saath baat karungi, YouTube par video chala dungi, aur call ya SMS bhi bhej dungi!"
-        binding.tvTranscript.text = "Jarvis: $wakeSpeech"
-
-        lifecycleScope.launch {
-            delay(900)
-            speakNow(wakeSpeech)
-        }
-
-        binding.btnMenu.setOnClickListener { showMainMenu() }
-
-        binding.btnEnergy.setOnClickListener {
-            Toast.makeText(this, "Jarvis Energy: 1 • Sab tayyar hai!", Toast.LENGTH_SHORT).show()
-        }
-
-        binding.btnSettings.setOnClickListener {
-            startActivity(Intent(this, SettingsActivity::class.java))
-        }
-
-        binding.btnGrantPermissions.setOnClickListener { requestAllPermissions() }
-
-        binding.btnMic.setOnClickListener {
-            if (!continuousListening) {
-                startHandsFree()
-            } else {
-                stopHandsFree()
-            }
-        }
-
+        binding.rbFemale.setOnClickListener { pickVoice(true) }
+        binding.rbMale.setOnClickListener { pickVoice(false) }
+        binding.btnMenu.setOnClickListener { showMenu() }
+        binding.btnEnergy.setOnClickListener { Toast.makeText(this, "Jarvis Energy: 1 • Ready!", Toast.LENGTH_SHORT).show() }
+        binding.btnSettings.setOnClickListener { startActivity(Intent(this, SettingsActivity::class.java)) }
+        binding.btnGrantPermissions.setOnClickListener { askPermissions() }
+        binding.btnMic.setOnClickListener { if (!continuousListening) startListening() else stopListening() }
         binding.btnSend.setOnClickListener {
-            val text = binding.etCommand.text.toString().trim()
-            if (text.isNotBlank()) {
-                binding.etCommand.text?.clear()
-                handleCommand(text)
-            }
+            val t = binding.etCommand.text.toString().trim()
+            if (t.isNotBlank()) { binding.etCommand.text?.clear(); runCommand(t) }
         }
+
+        val wake = "Ruko, main abhi neend se uthi hoon... Ab main tumko dekh pa rahi hoon! Allow button dabao, phir main sab fast karungi."
+        binding.tvTranscript.text = "JARVIS: $wake"
+        lifecycleScope.launch { delay(500); speakNow(wake) }
     }
 
-    private fun showMainMenu() {
-        val options = arrayOf(
-            "🔑 API Key Setting",
-            "🛡️ Permissions Allow Karein",
-            "👧 Ladki ki Awaaz (3 AI)",
-            "👦 Ladke ki Awaaz (2 AI)",
-            "🧹 Chat Saaf Karein (Full Girl)",
-            "ℹ️ Jarvis ke baare mein"
-        )
-        AlertDialog.Builder(this)
-            .setTitle("Jarvis Menu")
-            .setItems(options) { _, which ->
-                when (which) {
-                    0 -> startActivity(Intent(this, SettingsActivity::class.java))
-                    1 -> requestAllPermissions()
-                    2 -> showVoicePicker(isFemale = true)
-                    3 -> showVoicePicker(isFemale = false)
-                    4 -> resetToFullGirl()
-                    5 -> lifecycleScope.launch {
-                        speakNow("Mujhe Krishna ne banaya hai. Unhone bahut dimaag se aur bahut mehnat karke mujhe banaya hai.")
-                    }
-                }
+    override fun onResume() { super.onResume(); refreshPerms() }
+
+    private fun showMenu() {
+        val items = arrayOf("🔑 API Key Setting", "🛡️ Permissions Allow", "👧 Ladki ki Awaaz (3)", "👦 Ladke ki Awaaz (2)", "🧹 Full Girl Mode", "ℹ️ About Jarvis")
+        AlertDialog.Builder(this).setTitle("Jarvis Menu").setItems(items) { _, i ->
+            when (i) {
+                0 -> startActivity(Intent(this, SettingsActivity::class.java))
+                1 -> askPermissions()
+                2 -> pickVoice(true)
+                3 -> pickVoice(false)
+                4 -> resetFullGirl()
+                5 -> lifecycleScope.launch { speakNow("Mujhe Krishna ne banaya hai. Unhone bahut dimaag aur mehnat se mujhe banaya hai.") }
             }
-            .show()
+        }.show()
+    }
+
+    private fun pickVoice(isFemale: Boolean) {
+        val list = ElevenLabsTts.BUILT_IN_VOICES.filter { it.isFemale == isFemale }
+        AlertDialog.Builder(this).setTitle(if (isFemale) "Ladki ki Awaaz" else "Ladke ki Awaaz")
+            .setItems(list.map { it.label }.toTypedArray()) { _, i ->
+                Prefs.put(this, Prefs.KEY_GENDER, list[i].id)
+                Toast.makeText(this, "Active: ${list[i].label}", Toast.LENGTH_SHORT).show()
+                lifecycleScope.launch { speakNow("Hello babu, shona, kya kholoon tumhare liye?") }
+            }.show()
+    }
+
+    private fun startFloat(scale: Float, shiftY: Float) {
+        idleAnimator?.cancel()
+        val sx = PropertyValuesHolder.ofFloat(View.SCALE_X, scale, scale + 0.025f)
+        val sy = PropertyValuesHolder.ofFloat(View.SCALE_Y, scale, scale + 0.025f)
+        val my = PropertyValuesHolder.ofFloat(View.TRANSLATION_Y, shiftY, shiftY - 10f)
+        idleAnimator = ObjectAnimator.ofPropertyValuesHolder(binding.ivAvatar, sx, sy, my).apply {
+            duration = 2400; repeatCount = ValueAnimator.INFINITE; repeatMode = ValueAnimator.REVERSE
+            interpolator = AccelerateDecelerateInterpolator(); start()
+        }
     }
 
     private fun enterChatMode() {
-        if (chatModeActive) return
-        chatModeActive = true
+        if (chatMode) return
+        chatMode = true
         runOnUiThread {
-            idleAnimator?.cancel()
-            idleAnimator = null
-            val shiftUp = -(binding.root.height * 0.24f)
-            binding.ivAvatar.animate()
-                .scaleX(0.46f)
-                .scaleY(0.46f)
-                .translationY(shiftUp)
-                .setDuration(600)
-                .setInterpolator(AccelerateDecelerateInterpolator())
-                .withEndAction {
-                    val pScaleX = PropertyValuesHolder.ofFloat(View.SCALE_X, 0.46f, 0.48f)
-                    val pScaleY = PropertyValuesHolder.ofFloat(View.SCALE_Y, 0.46f, 0.48f)
-                    val pMoveY = PropertyValuesHolder.ofFloat(View.TRANSLATION_Y, shiftUp, shiftUp - 8f)
-                    idleAnimator = ObjectAnimator.ofPropertyValuesHolder(binding.ivAvatar, pScaleX, pScaleY, pMoveY).apply {
-                        duration = 2400
-                        repeatCount = ValueAnimator.INFINITE
-                        repeatMode = ValueAnimator.REVERSE
-                        interpolator = AccelerateDecelerateInterpolator()
-                        start()
-                    }
-                }.start()
-
+            val up = -(binding.root.height * 0.24f)
+            binding.ivAvatar.animate().scaleX(0.46f).scaleY(0.46f).translationY(up).setDuration(500)
+                .withEndAction { startFloat(0.46f, up) }.start()
             binding.tvTranscript.maxLines = 10
-            binding.tvTranscript.animate()
-                .translationY(-14f)
-                .setDuration(450)
-                .start()
+            binding.tvTranscript.animate().translationY(-14f).setDuration(350).start()
         }
     }
 
-    private fun resetToFullGirl() {
-        chatModeActive = false
-        chatHistory.clear()
-        idleAnimator?.cancel()
-        idleAnimator = null
+    private fun resetFullGirl() {
+        chatMode = false; history.clear()
         binding.tvTranscript.maxLines = 2
         binding.tvTranscript.text = "Hello babu, shona, kya kholoon tumhare liye?"
-        binding.tvTranscript.animate().translationY(0f).setDuration(350).start()
-        binding.ivAvatar.animate()
-            .scaleX(1f).scaleY(1f).translationY(0f)
-            .setDuration(550)
-            .setInterpolator(AccelerateDecelerateInterpolator())
-            .withEndAction {
-                val pScaleX = PropertyValuesHolder.ofFloat(View.SCALE_X, 1.0f, 1.038f)
-                val pScaleY = PropertyValuesHolder.ofFloat(View.SCALE_Y, 1.0f, 1.038f)
-                val pMoveY = PropertyValuesHolder.ofFloat(View.TRANSLATION_Y, 0f, -15f)
-                idleAnimator = ObjectAnimator.ofPropertyValuesHolder(binding.ivAvatar, pScaleX, pScaleY, pMoveY).apply {
-                    duration = 2500
-                    repeatCount = ValueAnimator.INFINITE
-                    repeatMode = ValueAnimator.REVERSE
-                    interpolator = AccelerateDecelerateInterpolator()
-                    start()
-                }
-            }.start()
+        binding.tvTranscript.animate().translationY(0f).setDuration(300).start()
+        binding.ivAvatar.animate().scaleX(1f).scaleY(1f).translationY(0f).setDuration(450)
+            .withEndAction { startFloat(1f, 0f) }.start()
     }
 
-    private fun playWakeUpEyelidIntro() {
+    private fun playWakeUpIntro() {
         val root = binding.root as FrameLayout
-        val topLid = View(this).apply {
-            setBackgroundColor(Color.parseColor("#080D18"))
-            layoutParams = FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                Gravity.TOP
-            )
-        }
-        val bottomLid = View(this).apply {
-            setBackgroundColor(Color.parseColor("#080D18"))
-            layoutParams = FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                Gravity.BOTTOM
-            )
-        }
-        root.addView(topLid)
-        root.addView(bottomLid)
-
-        binding.ivAvatar.scaleX = 1.10f
-        binding.ivAvatar.scaleY = 1.10f
-
+        val top = View(this).apply { setBackgroundColor(Color.parseColor("#080D18")); layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 1, Gravity.TOP) }
+        val bot = View(this).apply { setBackgroundColor(Color.parseColor("#080D18")); layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 1, Gravity.BOTTOM) }
+        root.addView(top); root.addView(bot)
+        binding.ivAvatar.scaleX = 1.08f; binding.ivAvatar.scaleY = 1.08f
         root.post {
-            val halfH = (root.height / 2f) + 40f
-            topLid.layoutParams = (topLid.layoutParams as FrameLayout.LayoutParams).apply { height = halfH.toInt() }
-            bottomLid.layoutParams = (bottomLid.layoutParams as FrameLayout.LayoutParams).apply { height = halfH.toInt() }
-            root.requestLayout()
-
-            topLid.animate().translationY(-halfH * 0.35f).setDuration(750).withEndAction {
-                topLid.animate().translationY(0f).setDuration(260).withEndAction {
-                    topLid.animate().translationY(-halfH * 1.15f).setDuration(950)
-                        .setInterpolator(AccelerateDecelerateInterpolator())
-                        .withEndAction { root.removeView(topLid) }.start()
+            val h = (root.height / 2f) + 40f
+            top.layoutParams = (top.layoutParams as FrameLayout.LayoutParams).apply { height = h.toInt() }
+            bot.layoutParams = (bot.layoutParams as FrameLayout.LayoutParams).apply { height = h.toInt() }
+            top.animate().translationY(-h * 0.35f).setDuration(550).withEndAction {
+                top.animate().translationY(0f).setDuration(200).withEndAction {
+                    top.animate().translationY(-h * 1.15f).setDuration(700).withEndAction { root.removeView(top) }.start()
                 }.start()
             }.start()
-
-            bottomLid.animate().translationY(halfH * 0.35f).setDuration(750).withEndAction {
-                bottomLid.animate().translationY(0f).setDuration(260).withEndAction {
-                    bottomLid.animate().translationY(halfH * 1.15f).setDuration(950)
-                        .setInterpolator(AccelerateDecelerateInterpolator())
-                        .withEndAction { root.removeView(bottomLid) }.start()
+            bot.animate().translationY(h * 0.35f).setDuration(550).withEndAction {
+                bot.animate().translationY(0f).setDuration(200).withEndAction {
+                    bot.animate().translationY(h * 1.15f).setDuration(700).withEndAction { root.removeView(bot) }.start()
                 }.start()
             }.start()
-
-            binding.ivAvatar.animate()
-                .scaleX(1f).scaleY(1f)
-                .setDuration(1900)
-                .setInterpolator(AccelerateDecelerateInterpolator())
-                .withEndAction {
-                    if (!chatModeActive) {
-                        val pScaleX = PropertyValuesHolder.ofFloat(View.SCALE_X, 1.0f, 1.038f)
-                        val pScaleY = PropertyValuesHolder.ofFloat(View.SCALE_Y, 1.0f, 1.038f)
-                        val pMoveY = PropertyValuesHolder.ofFloat(View.TRANSLATION_Y, 0f, -15f)
-                        idleAnimator = ObjectAnimator.ofPropertyValuesHolder(binding.ivAvatar, pScaleX, pScaleY, pMoveY).apply {
-                            duration = 2500
-                            repeatCount = ValueAnimator.INFINITE
-                            repeatMode = ValueAnimator.REVERSE
-                            interpolator = AccelerateDecelerateInterpolator()
-                            start()
-                        }
-                    }
-                }.start()
+            binding.ivAvatar.animate().scaleX(1f).scaleY(1f).setDuration(1400)
+                .withEndAction { if (!chatMode) startFloat(1f, 0f) }.start()
         }
     }
 
-    private fun setActiveGlow(active: Boolean) {
-        runOnUiThread {
-            if (active) {
-                if (micPulseAnimator == null) {
-                    val sx = PropertyValuesHolder.ofFloat(View.SCALE_X, 1.0f, 1.12f)
-                    val sy = PropertyValuesHolder.ofFloat(View.SCALE_Y, 1.0f, 1.12f)
-                    val alpha = PropertyValuesHolder.ofFloat(View.ALPHA, 1.0f, 0.85f)
-                    micPulseAnimator = ObjectAnimator.ofPropertyValuesHolder(binding.btnMic, sx, sy, alpha).apply {
-                        duration = 650
-                        repeatCount = ValueAnimator.INFINITE
-                        repeatMode = ValueAnimator.REVERSE
-                        start()
-                    }
-                }
-                idleAnimator?.duration = 950
-            } else {
-                micPulseAnimator?.cancel()
-                micPulseAnimator = null
-                binding.btnMic.scaleX = 1f
-                binding.btnMic.scaleY = 1f
-                binding.btnMic.alpha = 1f
-                idleAnimator?.duration = 2500
+    private fun setGlow(on: Boolean) = runOnUiThread {
+        if (on && micPulse == null) {
+            val sx = PropertyValuesHolder.ofFloat(View.SCALE_X, 1f, 1.12f)
+            val sy = PropertyValuesHolder.ofFloat(View.SCALE_Y, 1f, 1.12f)
+            micPulse = ObjectAnimator.ofPropertyValuesHolder(binding.btnMic, sx, sy).apply {
+                duration = 550; repeatCount = ValueAnimator.INFINITE; repeatMode = ValueAnimator.REVERSE; start()
             }
+        } else if (!on) {
+            micPulse?.cancel(); micPulse = null; binding.btnMic.scaleX = 1f; binding.btnMic.scaleY = 1f
         }
-    }
-
-    override fun onResume() {
-        super.onResume()
-        refreshPermissionsUi()
     }
 
     private fun muteBeep(mute: Boolean) {
@@ -302,152 +185,99 @@ class MainActivity : AppCompatActivity() {
                 audioManager.setStreamVolume(AudioManager.STREAM_NOTIFICATION, 0, 0)
                 audioManager.setStreamVolume(AudioManager.STREAM_SYSTEM, 0, 0)
             } else {
-                if (savedNotifVol >= 0) {
-                    audioManager.setStreamVolume(AudioManager.STREAM_NOTIFICATION, savedNotifVol, 0)
-                    savedNotifVol = -1
-                }
-                if (savedSystemVol >= 0) {
-                    audioManager.setStreamVolume(AudioManager.STREAM_SYSTEM, savedSystemVol, 0)
-                    savedSystemVol = -1
-                }
+                if (savedNotifVol >= 0) { audioManager.setStreamVolume(AudioManager.STREAM_NOTIFICATION, savedNotifVol, 0); savedNotifVol = -1 }
+                if (savedSystemVol >= 0) { audioManager.setStreamVolume(AudioManager.STREAM_SYSTEM, savedSystemVol, 0); savedSystemVol = -1 }
             }
-        } catch (_: Exception) {
+        } catch (_: Exception) {}
+    }
+
+    private fun hasPerm(p: String) = ContextCompat.checkSelfPermission(this, p) == PackageManager.PERMISSION_GRANTED
+
+    private fun refreshPerms() {
+        val m = hasPerm(Manifest.permission.RECORD_AUDIO); val c = hasPerm(Manifest.permission.CALL_PHONE)
+        val s = hasPerm(Manifest.permission.SEND_SMS); val r = hasPerm(Manifest.permission.READ_CONTACTS)
+        val a = JarvisAccessibilityService.instance != null
+        binding.tvPermStatus.text = "Mic:${if (m) "ON" else "OFF"} Call:${if (c) "ON" else "OFF"} SMS:${if (s) "ON" else "OFF"} Name:${if (r) "ON" else "OFF"} Ctrl:${if (a) "ON" else "OFF"}"
+        if (m && c && s && r && a && !announcedAll) {
+            announcedAll = true; lifecycleScope.launch { speakNow("Sab permission ON hain! Ab main tezi se kaam karungi.") }
         }
     }
 
-    private fun showVoicePicker(isFemale: Boolean) {
-        val presets = ElevenLabsTts.BUILT_IN_VOICES.filter { it.isFemale == isFemale }
-        val labels = presets.map { it.label }.toTypedArray()
-        AlertDialog.Builder(this)
-            .setTitle(if (isFemale) "Ladki ki Awaaz Chunein (3 AI)" else "Ladke ki Awaaz Chunein (2 AI)")
-            .setItems(labels) { _, idx ->
-                val chosen = presets[idx]
-                Prefs.put(this, Prefs.KEY_GENDER, chosen.id)
-                Toast.makeText(this, "Active: ${chosen.label}", Toast.LENGTH_SHORT).show()
-                lifecycleScope.launch {
-                    speakNow("Hello babu, shona, kya kholoon tumhare liye? Mujhe Krishna ne banaya hai.")
-                }
-            }
-            .show()
-    }
-
-    private fun refreshPermissionsUi() {
-        val micOk = ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) ==
-            PackageManager.PERMISSION_GRANTED
-        val callOk = ContextCompat.checkSelfPermission(this, Manifest.permission.CALL_PHONE) ==
-            PackageManager.PERMISSION_GRANTED
-        val overlayOk = Settings.canDrawOverlays(this)
-        val accessOk = JarvisAccessibilityService.instance != null
-        binding.tvPermStatus.text =
-            "Mic: ${if (micOk) "ON" else "OFF"} | Call: ${if (callOk) "ON" else "OFF"} | Overlay: ${if (overlayOk) "ON" else "OFF"} | Control: ${if (accessOk) "ON" else "OFF"}"
-
-        if (micOk && callOk && overlayOk && accessOk && !announcedAllPermissions) {
-            announcedAllPermissions = true
-            lifecycleScope.launch {
-                speakNow("Bahut accha, aapne poora permission de diya hai. Ab main sab kuch kar sakti hoon.")
-            }
+    private fun askPermissions() {
+        val perms = mutableListOf(Manifest.permission.RECORD_AUDIO, Manifest.permission.CALL_PHONE, Manifest.permission.SEND_SMS, Manifest.permission.READ_CONTACTS)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) perms.add(Manifest.permission.ANSWER_PHONE_CALLS)
+        when {
+            perms.any { !hasPerm(it) } -> { lifecycleScope.launch { speakNow("Mic, Call, SMS aur Contacts sab Allow karo.") }; permLauncher.launch(perms.toTypedArray()) }
+            !Settings.canDrawOverlays(this) -> { startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))) }
+            JarvisAccessibilityService.instance == null -> { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+            else -> lifecycleScope.launch { speakNow("Sabhi permissions pehle se ON hain!") }
         }
     }
 
-    private fun requestAllPermissions() {
-        val perms = mutableListOf(Manifest.permission.RECORD_AUDIO, Manifest.permission.CALL_PHONE)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            perms.add(Manifest.permission.ANSWER_PHONE_CALLS)
-        }
-        val micOk = ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) ==
-            PackageManager.PERMISSION_GRANTED
-        val callOk = ContextCompat.checkSelfPermission(this, Manifest.permission.CALL_PHONE) ==
-            PackageManager.PERMISSION_GRANTED
-
-        if (!micOk || !callOk) {
-            lifecycleScope.launch { speakNow("Pehle Mic aur Call ka permission Allow karein.") }
-            permLauncher.launch(perms.toTypedArray())
-        } else if (!Settings.canDrawOverlays(this)) {
-            lifecycleScope.launch { speakNow("Ab Display over other apps ko ON karein.") }
-            startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
-            Toast.makeText(this, "Display Over Other Apps ON karein", Toast.LENGTH_SHORT).show()
-        } else if (JarvisAccessibilityService.instance == null) {
-            lifecycleScope.launch { speakNow("Aakhiri step: Accessibility mein Jarvis Phone Control ko ON karein.") }
-            startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
-            Toast.makeText(this, "Accessibility mein 'Jarvis Phone Control' ON karein", Toast.LENGTH_LONG).show()
-        } else {
-            lifecycleScope.launch { speakNow("Sabhi permissions pehle se ON hain!") }
-        }
+    private fun startListening() {
+        if (!hasPerm(Manifest.permission.RECORD_AUDIO)) { askPermissions(); return }
+        enterChatMode(); continuousListening = true; setGlow(true); binding.tvStatus.text = "ON • Sun rahi hoon..."; listenOnce()
     }
 
-    private fun startHandsFree() {
-        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-            requestAllPermissions()
-            return
-        }
-        enterChatMode()
-        continuousListening = true
-        setActiveGlow(true)
-        binding.tvStatus.text = "ON • Sun rahi hoon..."
-        lifecycleScope.launch {
-            speakNow("Hello babu, shona, kya kholoon tumhare liye?")
-            delay(1400)
-            listenOnce()
-        }
-    }
-
-    private fun stopHandsFree() {
-        continuousListening = false
-        setActiveGlow(false)
-        muteBeep(false)
-        speechRecognizer?.destroy()
-        speechRecognizer = null
-        binding.tvStatus.text = "Band hai • Start karne ko dabaein"
+    private fun stopListening() {
+        continuousListening = false; setGlow(false); muteBeep(false); speechRecognizer?.destroy(); speechRecognizer = null
+        binding.tvStatus.text = "Band hai • Mic dabao"
     }
 
     private fun listenOnce() {
-        if (!continuousListening || isSpeaking) return
-        if (!SpeechRecognizer.isRecognitionAvailable(this)) {
-            binding.tvStatus.text = "Voice recognition available nahi hai."
-            return
-        }
+        if (!continuousListening || isSpeaking || !SpeechRecognizer.isRecognitionAvailable(this)) return
         runOnUiThread {
-            muteBeep(true)
-            speechRecognizer?.destroy()
+            muteBeep(true); speechRecognizer?.destroy()
             speechRecognizer = SpeechRecognizer.createSpeechRecognizer(this).apply {
                 setRecognitionListener(object : RecognitionListener {
-                    override fun onReadyForSpeech(params: Bundle?) {
-                        binding.tvStatus.text = "Sun rahi hoon..."
-                    }
+                    override fun onReadyForSpeech(params: Bundle?) { binding.tvStatus.text = "Fast Sun rahi hoon..." }
                     override fun onBeginningOfSpeech() {}
                     override fun onRmsChanged(rmsdB: Float) {}
                     override fun onBufferReceived(buffer: ByteArray?) {}
-                    override fun onEndOfSpeech() {
-                        binding.tvStatus.text = "Jawab la rahi hoon..."
+                    override fun onEndOfSpeech() { binding.tvStatus.text = "Jawab la rahi hoon..." }
+                    override fun onPartialResults(p: Bundle?) {}
+                    override fun onEvent(t: Int, p: Bundle?) {}
+                    override fun onError(e: Int) { if (continuousListening && !isSpeaking) lifecycleScope.launch { delay(180); listenOnce() } }
+                    override fun onResults(res: Bundle?) {
+                        val sp = res?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
+                        if (sp.isNotBlank()) runCommand(sp)
+                        else if (continuousListening && !isSpeaking) lifecycleScope.launch { delay(150); listenOnce() }
                     }
-                    override fun onError(error: Int) {
-                        if (continuousListening && !isSpeaking) {
-                            lifecycleScope.launch {
-                                delay(250)
-                                listenOnce()
-                            }
-                        }
-                    }
-                    override fun onResults(results: Bundle?) {
-                        val spoken = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
-                            ?.firstOrNull().orEmpty()
-                        if (spoken.isNotBlank()) {
-                            handleCommand(spoken)
-                        } else if (continuousListening && !isSpeaking) {
-                            lifecycleScope.launch {
-                                delay(200)
-                                listenOnce()
-                            }
-                        }
-                    }
-                    override fun onPartialResults(partialResults: Bundle?) {}
-                    override fun onEvent(eventType: Int, params: Bundle?) {}
                 })
             }
-            val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+            val i = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
                 putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
                 putExtra(RecognizerIntent.EXTRA_LANGUAGE, "hi-IN")
-                putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+                putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
             }
-            speechRecognizer?.startListening(intent)
-    
+            speechRecognizer?.startListening(i)
+        }
+    }
+
+    private fun runCommand(cmd: String) {
+        enterChatMode(); binding.tvStatus.text = "Soch rahi hoon..."
+        history.add("YOU: $cmd"); if (history.size > 6) history.removeAt(0)
+        binding.tvTranscript.text = history.joinToString("\n\n") + "\n\nJARVIS: ..."
+        lifecycleScope.launch {
+            val resp = GeminiClient.ask(Prefs.get(this@MainActivity, Prefs.KEY_GEMINI), cmd)
+            val result = DeviceController.execute(this@MainActivity, resp.action, resp.target)
+            val reply = if (result.isNotBlank()) result else resp.reply
+            history.add("JARVIS: $reply"); if (history.size > 6) history.removeAt(0)
+            binding.tvTranscript.text = history.joinToString("\n\n")
+            binding.tvStatus.text = "Done: ${resp.action}"
+            speakNow(reply)
+            if (continuousListening) { delay(300); listenOnce() } else binding.tvStatus.text = "Ready • Mic dabao"
+        }
+    }
+
+    private suspend fun speakNow(text: String) {
+        isSpeaking = true; setGlow(true); muteBeep(false)
+        tts.speak(text, "", "", Prefs.get(this@MainActivity, Prefs.KEY_GENDER, "female_1"))
+        isSpeaking = false; if (!continuousListening) setGlow(false)
+    }
+
+    override fun onDestroy() {
+        continuousListening = false; idleAnimator?.cancel(); micPulse?.cancel()
+        muteBeep(false); speechRecognizer?.destroy(); tts.release(); super.onDestroy()
+    }
+}
