@@ -345,12 +345,7 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun muteBeep(mute: Boolean) {
-        try {
-            if (mute) { if (savedNotifVol < 0) savedNotifVol = audioManager.getStreamVolume(AudioManager.STREAM_NOTIFICATION); if (savedSystemVol < 0) savedSystemVol = audioManager.getStreamVolume(AudioManager.STREAM_SYSTEM); audioManager.setStreamVolume(AudioManager.STREAM_NOTIFICATION, 0, 0); audioManager.setStreamVolume(AudioManager.STREAM_SYSTEM, 0, 0) }
-            else { if (savedNotifVol >= 0) { audioManager.setStreamVolume(AudioManager.STREAM_NOTIFICATION, savedNotifVol, 0); savedNotifVol = -1 }; if (savedSystemVol >= 0) { audioManager.setStreamVolume(AudioManager.STREAM_SYSTEM, savedSystemVol, 0); savedSystemVol = -1 } }
-        } catch (_: Exception) {}
-    }
+    private fun muteBeep(mute: Boolean) { }
 
     private fun startListening() { if (Prefs.get(this, Prefs.KEY_GEMINI).isBlank()) { Toast.makeText(this, "Pehle Settings mein Gemini API Key daalein!", Toast.LENGTH_SHORT).show(); startActivity(Intent(this, SettingsActivity::class.java)); return }; if (!hasPerm(Manifest.permission.RECORD_AUDIO)) { showPermWizard(); return }; continuousListening = true; setGlow(true); binding.btnMic.text = "STOP"; binding.navLive.alpha = 1f; binding.tvStatus.text = "Sun raha hoon..."; binding.tvStatus.setTextColor(Color.parseColor("#16A34A")); lifecycleScope.launch { speakNow("Main sun raha hoon!"); listenOnce() } }
     private fun stopListening() { continuousListening = false; setGlow(false); muteBeep(false); speechRecognizer?.destroy(); speechRecognizer = null; binding.btnMic.text = "START"; binding.navLive.alpha = 0.5f; binding.tvStatus.text = "OFF"; binding.tvStatus.setTextColor(Color.parseColor("#DC2626")) }
