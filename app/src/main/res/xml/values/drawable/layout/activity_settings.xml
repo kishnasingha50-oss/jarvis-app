@@ -106,8 +106,11 @@
                 <EditText android:id="@+id/etGeminiKey" android:layout_width="0dp" android:layout_height="42dp" android:layout_weight="1" android:background="@drawable/bg_card" android:backgroundTint="#F1F5F9" android:hint="AIzaSy... yahan paste karein" android:inputType="textPassword" android:paddingHorizontal="12dp" android:textColor="#0F172A" android:textSize="13sp" />
                 <TextView android:id="@+id/btnToggleEye" android:layout_width="42dp" android:layout_height="42dp" android:layout_marginStart="8dp" android:background="@drawable/bg_card" android:backgroundTint="#0F172A" android:clickable="true" android:focusable="true" android:gravity="center" android:text="👁" android:textSize="16sp" />
             </LinearLayout>
-            <Button android:id="@+id/btnGetApiKey" android:layout_width="match_parent" android:layout_height="42dp" android:layout_marginTop="8dp" android:backgroundTint="#3B82F6" android:text="Get Gemini API Key" android:textColor="#FFFFFF" android:textSize="13sp" android:textStyle="bold" />
-            <TextView android:id="@+id/tvKeyStatus" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:text="SAVE dabate hi key check hogi aur bolkar batayegi." android:textColor="#64748B" android:textSize="10.5sp" />
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:orientation="horizontal">
+                <Button android:id="@+id/btnGetApiKey" android:layout_width="0dp" android:layout_height="42dp" android:layout_weight="1" android:layout_marginEnd="6dp" android:backgroundTint="#3B82F6" android:text="Get Gemini API Key" android:textColor="#FFFFFF" android:textSize="12sp" android:textStyle="bold" />
+                <Button android:id="@+id/btnSaveKey" android:layout_width="wrap_content" android:layout_height="42dp" android:backgroundTint="#16A34A" android:paddingHorizontal="18dp" android:text="SAVE KEY" android:textColor="#FFFFFF" android:textSize="12sp" android:textStyle="bold" />
+            </LinearLayout>
+            <TextView android:id="@+id/tvKeyStatus" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:text="SAVE KEY dabate hi key save hogi aur bolkar batayegi." android:textColor="#64748B" android:textSize="10.5sp" />
             <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:text="ElevenLabs API Key (Backup Real Voice - Optional)" android:textColor="#0F172A" android:textSize="12sp" android:textStyle="bold" />
             <EditText android:id="@+id/etElevenKey" android:layout_width="match_parent" android:layout_height="40dp" android:layout_marginTop="4dp" android:background="@drawable/bg_card" android:backgroundTint="#F1F5F9" android:hint="sk_... (Gemini 429 limit par chalega)" android:inputType="textPassword" android:paddingHorizontal="12dp" android:textColor="#0F172A" android:textSize="12sp" />
             <Button android:id="@+id/btnGetElevenKey" android:layout_width="match_parent" android:layout_height="38dp" android:layout_marginTop="6dp" android:backgroundTint="#0F172A" android:text="Get Free ElevenLabs Key" android:textColor="#FFFFFF" android:textSize="12sp" android:textStyle="bold" />
@@ -124,8 +127,8 @@
             android:orientation="vertical"
             android:padding="12dp">
             <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Model" android:textColor="#0F172A" android:textSize="13sp" android:textStyle="bold" />
-            <EditText android:id="@+id/etModelName" android:layout_width="match_parent" android:layout_height="42dp" android:layout_marginTop="6dp" android:background="@drawable/bg_card" android:backgroundTint="#F1F5F9" android:hint="gemini-2.5-flash" android:paddingHorizontal="12dp" android:textColor="#0F172A" android:textSize="13sp" />
-            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:text="Gemini AI model ka naam (auto-check ke saath)." android:textColor="#64748B" android:textSize="10.5sp" />
+            <EditText android:id="@+id/etModelName" android:layout_width="match_parent" android:layout_height="42dp" android:layout_marginTop="6dp" android:background="@drawable/bg_card" android:backgroundTint="#F1F5F9" android:hint="gemini-4-live" android:paddingHorizontal="12dp" android:textColor="#0F172A" android:textSize="13sp" />
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:text="Gemini Live model ka naam." android:textColor="#64748B" android:textSize="10.5sp" />
         </LinearLayout>
 
         <!-- 5. System prompt -->
@@ -139,8 +142,8 @@
             android:orientation="vertical"
             android:padding="12dp">
             <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="System prompt" android:textColor="#0F172A" android:textSize="13sp" android:textStyle="bold" />
-            <EditText android:id="@+id/etSystemPrompt" android:layout_width="match_parent" android:layout_height="96dp" android:layout_marginTop="6dp" android:background="@drawable/bg_card" android:backgroundTint="#F1F5F9" android:gravity="top|start" android:inputType="textMultiLine" android:padding="10dp" android:textColor="#0F172A" android:textSize="11.5sp" />
-            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:text="Jarvis ki buniyadi hidayat; khali chhodo to default lagta hai." android:textColor="#64748B" android:textSize="10.5sp" />
+            <EditText android:id="@+id/etSystemPrompt" android:layout_width="match_parent" android:layout_height="220dp" android:layout_marginTop="6dp" android:background="@drawable/bg_card" android:backgroundTint="#F1F5F9" android:gravity="top|start" android:inputType="textMultiLine" android:overScrollMode="always" android:padding="10dp" android:scrollbars="vertical" android:textColor="#0F172A" android:textSize="11.5sp" />
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:text="Jarvis ki poori hidayat; khali chhodo to default lagta hai." android:textColor="#64748B" android:textSize="10.5sp" />
         </LinearLayout>
 
         <!-- 6. Accessibility -->
