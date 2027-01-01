@@ -1,10 +1,14 @@
 package com.jarvis.assistant.voice
 
 import android.content.Context
+import android.media.AudioAttributes
 import android.media.MediaPlayer
+import android.os.Handler
+import android.os.Looper
 import android.speech.tts.TextToSpeech
 import android.speech.tts.Voice
 import android.util.Base64
+import android.widget.Toast
 import com.jarvis.assistant.Prefs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -31,19 +35,21 @@ class ElevenLabsTts(private val context: Context) {
     private var mediaPlayer: MediaPlayer? = null
     private var tts: TextToSpeech? = null
     private var ready = false
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private var cachedTtsModel: String? = null
 
     companion object {
-        private val TTS_MODELS = listOf(
+        private val FALLBACK_TTS_MODELS = listOf(
             "gemini-2.5-flash-preview-tts",
             "gemini-3.1-flash-tts-preview"
         )
 
         val BUILT_IN_VOICES = listOf(
-            VoicePreset("female_1", "Ladki 1 (Sweet AI - Kore)", true, 1.12f, 1.00f, "Kore"),
-            VoicePreset("female_2", "Ladki 2 (Soft AI - Aoede)", true, 1.06f, 0.96f, "Aoede"),
-            VoicePreset("female_3", "Ladki 3 (Cute AI - Leda)", true, 1.16f, 1.03f, "Leda"),
-            VoicePreset("male_1", "Ladka 1 (Deep AI - Fenrir)", false, 0.88f, 0.96f, "Fenrir"),
-            VoicePreset("male_2", "Ladka 2 (Friendly AI - Puck)", false, 0.94f, 1.02f, "Puck")
+            VoicePreset("female_1", "Kore (Sweet Real Girl)", true, 1.08f, 0.98f, "Kore"),
+            VoicePreset("female_2", "Aoede (Soft Real Girl)", true, 1.04f, 0.95f, "Aoede"),
+            VoicePreset("female_3", "Leda (Cute Real Girl)", true, 1.12f, 1.00f, "Leda"),
+            VoicePreset("male_1", "Fenrir (Deep AI Boy)", false, 0.88f, 0.96f, "Fenrir"),
+            VoicePreset("male_2", "Puck (Friendly AI Boy)", false, 0.94f, 1.00f, "Puck")
         )
     }
 
@@ -59,9 +65,44 @@ class ElevenLabsTts(private val context: Context) {
         }
     }
 
+    private fun showToast(msg: String) {
+        mainHandler.post {
+            Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+        }
+    }
+
     private fun resolvePreset(gender: String): VoicePreset =
         BUILT_IN_VOICES.firstOrNull { it.id == gender }
             ?: if (gender == "male") BUILT_IN_VOICES[3] else BUILT_IN_VOICES[0]
+
+    private fun discoverTtsModels(apiKey: String): List<String> {
+        val found = mutableListOf<String>()
+        cachedTtsModel?.let { found.add(it) }
+        try {
+            val url = URL("https://generativelanguage.googleapis.com/v1beta/models?key=$apiKey")
+            val conn = (url.openConnection() as HttpURLConnection).apply {
+                requestMethod = "GET"
+                connectTimeout = 8000
+                readTimeout = 10000
+            }
+            if (conn.responseCode in 200..299) {
+                val json = JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
+                val arr = json.optJSONArray("models") ?: JSONArray()
+                for (i in 0 until arr.length()) {
+                    val m = arr.getJSONObject(i)
+                    val name = m.optString("name", "").removePrefix("models/")
+                    val methods = m.optJSONArray("supportedGenerationMethods")?.toString().orEmpty()
+                    if (name.lowercase().contains("tts") && methods.contains("generateContent")) {
+                        found.add(name)
+                    }
+                }
+            }
+            conn.disconnect()
+        } catch (_: Exception) {
+        }
+        found.addAll(FALLBACK_TTS_MODELS)
+        return found.distinct()
+    }
 
     private fun wrapPcmInWav(pcm: ByteArray, sampleRate: Int = 24000, channels: Int = 1): ByteArray {
         if (pcm.size >= 4 && pcm[0] == 'R'.code.toByte() && pcm[1] == 'I'.code.toByte() &&
@@ -90,21 +131,23 @@ class ElevenLabsTts(private val context: Context) {
         return header + pcm
     }
 
+    private fun parseSampleRate(mimeType: String): Int {
+        val match = Regex("rate=(\\d+)").find(mimeType)
+        return match?.groupValues?.getOrNull(1)?.toIntOrNull() ?: 24000
+    }
+
     private fun synthesizeGeminiVoice(text: String, preset: VoicePreset): File? {
         val apiKey = Prefs.get(context, Prefs.KEY_GEMINI).trim().replace("\n", "").replace(" ", "")
-        if (apiKey.isBlank()) return null
-
-        val styleHint = if (preset.isFemale) {
-            "Speak warmly and sweetly in natural Hindi like a friendly real young woman:"
-        } else {
-            "Speak warmly and clearly in natural Hindi like a friendly confident man:"
+        if (apiKey.isBlank()) {
+            showToast("Real AI awaaz ke liye API Key daalein!")
+            return null
         }
 
         val payload = JSONObject().apply {
             put("contents", JSONArray().apply {
                 put(JSONObject().apply {
                     put("parts", JSONArray().apply {
-                        put(JSONObject().put("text", "$styleHint $text"))
+                        put(JSONObject().put("text", text))
                     })
                 })
             })
@@ -121,18 +164,20 @@ class ElevenLabsTts(private val context: Context) {
             })
         }
 
-        for (model in TTS_MODELS) {
+        var lastCode = 0
+        for (model in discoverTtsModels(apiKey)) {
             try {
                 val url = URL("https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent?key=$apiKey")
                 val conn = (url.openConnection() as HttpURLConnection).apply {
                     requestMethod = "POST"
                     setRequestProperty("Content-Type", "application/json")
                     connectTimeout = 12000
-                    readTimeout = 20000
+                    readTimeout = 25000
                     doOutput = true
                 }
                 OutputStreamWriter(conn.outputStream).use { it.write(payload.toString()) }
                 val code = conn.responseCode
+                lastCode = code
                 if (code !in 200..299) {
                     conn.disconnect()
                     continue
@@ -148,13 +193,19 @@ class ElevenLabsTts(private val context: Context) {
                 val b64 = inlineData.optString("data", "")
                 if (b64.isBlank()) continue
 
+                val mime = inlineData.optString("mimeType", "audio/L16;rate=24000")
+                val sampleRate = parseSampleRate(mime)
                 val rawBytes = Base64.decode(b64, Base64.DEFAULT)
-                val wavBytes = wrapPcmInWav(rawBytes, 24000, 1)
+                val wavBytes = wrapPcmInWav(rawBytes, sampleRate, 1)
                 val out = File(context.cacheDir, "jarvis_gemini_voice.wav")
                 out.writeBytes(wavBytes)
+                cachedTtsModel = model
                 return out
             } catch (_: Exception) {
             }
+        }
+        if (lastCode != 0) {
+            showToast("AI Voice error ($lastCode) — backup voice chal rahi hai")
         }
         return null
     }
@@ -210,6 +261,12 @@ class ElevenLabsTts(private val context: Context) {
                 try {
                     mediaPlayer?.release()
                     mediaPlayer = MediaPlayer().apply {
+                        setAudioAttributes(
+                            AudioAttributes.Builder()
+                                .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                                .setUsage(AudioAttributes.USAGE_MEDIA)
+                                .build()
+                        )
                         setDataSource(wavFile.absolutePath)
                         prepare()
                         start()
