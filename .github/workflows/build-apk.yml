@@ -24,7 +24,7 @@ jobs:
           mkdir -p _stage/res/xml
 
           copy_one() {
-            f=$(find app -type f -name "$1" | head -n 1)
+            f=$(find . -maxdepth 15 -type f -name "$1" ! -path "./.git/*" ! -path "./_stage/*" | head -n 1)
             if [ -n "$f" ]; then
               cp "$f" "$2"
               echo "Copied $f -> $2"
