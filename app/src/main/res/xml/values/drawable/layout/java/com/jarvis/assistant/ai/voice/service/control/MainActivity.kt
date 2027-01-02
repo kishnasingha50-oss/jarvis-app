@@ -43,6 +43,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import com.jarvis.assistant.ai.GeminiClient
+import com.jarvis.assistant.ai.WebsiteBuilder
 import com.jarvis.assistant.control.DeviceController
 import com.jarvis.assistant.databinding.ActivityMainBinding
 import com.jarvis.assistant.service.JarvisAccessibilityService
@@ -562,13 +563,36 @@ class MainActivity : AppCompatActivity() {
                 reply = local
                 addChatBubble("JARVIS", reply)
             } else {
-                val resp = GeminiClient.ask(Prefs.get(this@MainActivity, Prefs.KEY_GEMINI), cmd, prevHistory)
-                val result = DeviceController.execute(this@MainActivity, resp.action, resp.target)
-                binding.tvStatus.text = "Done: ${resp.action}"
-                reply = if (result.isNotBlank()) result else resp.reply
-                addChatBubble("JARVIS", resp.reply.ifBlank { reply })
-                if (resp.action != "none" && result.isNotBlank()) {
-                    addChatBubble("ACTION", "${resp.action}: $result")
+                val apiKey = Prefs.get(this@MainActivity, Prefs.KEY_GEMINI)
+                val resp = GeminiClient.ask(apiKey, cmd, prevHistory)
+                if (resp.action == "build_website") {
+                    val startMsg = "Ruko, abhi banati hoon! Website banana chalu ho raha hai, ek minute ruko."
+                    binding.tvStatus.text = "Website ban rahi hai..."
+                    addChatBubble("JARVIS", startMsg)
+                    addChatBubble("ACTION", "Website banana chalu ho gaya... code likha ja raha hai")
+                    speakNow(startMsg)
+                    val topic = resp.target.ifBlank { cmd }
+                    val res = WebsiteBuilder.generateWebsite(apiKey, topic)
+                    if (res.isSuccess) {
+                        val url = WebsiteBuilder.openInChrome(this@MainActivity)
+                        binding.tvStatus.text = "Done: build_website"
+                        reply = "Lo, tumhara website ready ho gaya! Ab jo karna hai karo."
+                        addChatBubble("JARVIS", reply)
+                        addChatBubble("ACTION", if (url.isNotBlank()) "Website ready! Chrome mein khol diya" else "Website ready hai!")
+                    } else {
+                        val err = res.exceptionOrNull()?.message ?: "error"
+                        binding.tvStatus.text = "Failed: build_website"
+                        reply = "Website banane mein dikkat aayi: $err. Internet ya API Key check karke dubara bolo."
+                        addChatBubble("JARVIS", reply)
+                    }
+                } else {
+                    val result = DeviceController.execute(this@MainActivity, resp.action, resp.target)
+                    binding.tvStatus.text = "Done: ${resp.action}"
+                    reply = if (result.isNotBlank()) result else resp.reply
+                    addChatBubble("JARVIS", resp.reply.ifBlank { reply })
+                    if (resp.action != "none" && result.isNotBlank()) {
+                        addChatBubble("ACTION", "${resp.action}: $result")
+                    }
                 }
             }
             history.add("JARVIS: $reply")
