@@ -1035,6 +1035,12 @@ class MainActivity : AppCompatActivity() {
         if (ytWord && (c.contains("pehla") || c.contains("first") || c.contains("upar") || c.contains("top"))) {
             return DeviceController.execute(this, "youtube_play", "first")
         }
+        if (c.contains("whatsapp") && c.contains("chat") && (c.contains("clear") || c.contains("delete") || c.contains("saaf") || c.contains("hata"))) {
+            return DeviceController.execute(this, "clear_whatsapp_chat", cmd)
+        }
+        if ((c.contains("notebook") || c.contains("notes") || c.contains("note")) && (c.contains("add") || c.contains("likh") || c.contains("save") || c.contains("daal"))) {
+            return DeviceController.execute(this, "add_note_app", cmd)
+        }
         val isBatteryAsk = (c.contains("battery") || c.contains("बैटरी") || c.contains("charge")) &&
             (c.contains("kitn") || c.contains("percent") || c.contains("status") || c.contains("कितन") || c.contains("है") || c.contains("batao") || c.length <= 22)
         if (isBatteryAsk) {
