@@ -38,6 +38,7 @@ jobs:
           copy_one "Prefs.kt" "_stage/java/com/jarvis/assistant/Prefs.kt"
           copy_one "SettingsActivity.kt" "_stage/java/com/jarvis/assistant/SettingsActivity.kt"
           copy_one "GeminiClient.kt" "_stage/java/com/jarvis/assistant/ai/GeminiClient.kt"
+          copy_one "WebsiteBuilder.kt" "_stage/java/com/jarvis/assistant/ai/WebsiteBuilder.kt"
           copy_one "ElevenLabsTts.kt" "_stage/java/com/jarvis/assistant/voice/ElevenLabsTts.kt"
           copy_one "JarvisAccessibilityService.kt" "_stage/java/com/jarvis/assistant/service/JarvisAccessibilityService.kt"
           copy_one "DeviceController.kt" "_stage/java/com/jarvis/assistant/control/DeviceController.kt"
@@ -50,7 +51,7 @@ jobs:
           copy_one "themes.xml" "_stage/res/values/themes.xml"
           copy_one "accessibility_service_config.xml" "_stage/res/xml/accessibility_service_config.xml"
 
-          img=$(find . -maxdepth 15 -type f \( -iname "*jarvis*.png" -o -iname "*jarvis*.jpg" -o -iname "*jarvis*.jpeg" -o -iname "*jarvis*.webp" -o -iname "*.png" -o -iname "*.jpg" -o -iname "*.jpeg" -o -iname "*.webp" \) ! -path "./.git/*" ! -path "./_stage/*" | head -n 1)
+          img=$(find . -maxdepth 15 -type f \( -iname "*jarvis*.png" -o -iname "*jarvis*.jpg" -o -iname "*jarvis*.jpeg" -o -iname "*jarvis*.webp" \) | head -n 1)
           if [ -n "$img" ]; then
             ext="${img##*.}"
             ext=$(echo "$ext" | tr '[:upper:]' '[:lower:]')
@@ -86,4 +87,3 @@ jobs:
         with:
           name: Jarvis-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
-          
