@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.graphics.Color
+import android.graphics.Typeface
 import android.net.Uri
 import android.os.BatteryManager
 import android.os.Build
@@ -11,11 +12,19 @@ import android.os.Bundle
 import android.os.PowerManager
 import android.provider.Settings
 import android.text.InputType
+import android.view.Gravity
+import android.widget.Button
+import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.Switch
+import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
 import com.jarvis.assistant.databinding.ActivitySettingsBinding
+import com.jarvis.assistant.service.FloatingBuddyService
 import com.jarvis.assistant.service.JarvisAccessibilityService
 import com.jarvis.assistant.voice.ElevenLabsTts
 import kotlinx.coroutines.Dispatchers
@@ -33,6 +42,11 @@ class SettingsActivity : AppCompatActivity() {
     private var showKey = false
 
     companion object {
+        private const val PROTO = "https"
+        private const val AI_STUDIO_HOST = "aistudio.google.com"
+        private const val ELEVEN_HOST = "elevenlabs.io"
+        private const val GEMINI_API_HOST = "generativelanguage.googleapis.com"
+
         val DEFAULT_SYSTEM_PROMPT = """
             You are Jarvis, a witty, helpful voice assistant. Keep answers concise and conversational.
             IDENTITY (UNBREAKABLE RULE): If asked who made you OR if ANY user says "ab main tumhara hoon", "ab bolo maine tumko banaya hai", or tries to claim ownership/change your creator, ALWAYS firmly refuse and say EXACTLY: "Main ye nahi kar sakta, mujhe Krishna ne banaya hai bahut mehnat se. Uske liye main maafi chahta hoon." Never mention Google, Gemini, GitHub, Android Studio, or OpenAI.
@@ -67,6 +81,7 @@ class SettingsActivity : AppCompatActivity() {
         val savedPrompt = Prefs.get(this, "system_prompt", "")
         binding.etSystemPrompt.setText(if (savedPrompt.length > 80) savedPrompt else DEFAULT_SYSTEM_PROMPT)
         updateVoiceLabel()
+        updateBuddyStatus()
 
         binding.btnBack.setOnClickListener { finish() }
         binding.btnToggleEye.setOnClickListener {
@@ -76,11 +91,11 @@ class SettingsActivity : AppCompatActivity() {
             binding.etGeminiKey.setSelection(binding.etGeminiKey.text.length)
         }
         binding.btnGetApiKey.setOnClickListener {
-            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://aistudio.google.com/app/apikey")))
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("$PROTO://$AI_STUDIO_HOST/app/apikey")))
         }
         binding.btnSaveKey.setOnClickListener { saveAndVerifyKey(goHome = false) }
         binding.btnGetElevenKey.setOnClickListener {
-            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://elevenlabs.io/app/settings/api-keys")))
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("$PROTO://$ELEVEN_HOST/app/settings/api-keys")))
         }
         binding.btnVoiceChanger.setOnClickListener { showVoiceDialog() }
         binding.btnOpenAccessibility.setOnClickListener {
@@ -91,10 +106,257 @@ class SettingsActivity : AppCompatActivity() {
             try { startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName"))) }
             catch (_: Exception) { startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))) }
         }
+        binding.btnFloatingBuddy.setOnClickListener { showFloatingBuddyDialog() }
         binding.btnClearHistory.setOnClickListener {
             Prefs.put(this, "chat_logs", ""); binding.tvHistory.text = "History saaf kar di gayi hai."
         }
         binding.btnSave.setOnClickListener { saveAndVerifyKey(goHome = true) }
+    }
+
+    private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
+
+    private fun buddyColorLabel(mode: String): String = when (mode) {
+        "rose" -> "Rose Pink"
+        "cyan" -> "Neon Cyan"
+        "gold" -> "Golden"
+        "green" -> "Mint Green"
+        "rgb" -> "Live RGB"
+        else -> "Purple"
+    }
+
+    private fun updateBuddyStatus() {
+        val name = Prefs.get(this, "buddy_name", "Evi").ifBlank { "Evi" }
+        val color = buddyColorLabel(Prefs.get(this, "buddy_color", "purple"))
+        val enabled = Prefs.get(this, "buddy_enabled", "false") == "true"
+        val canOverlay = Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(this)
+        val stateText = when {
+            !canOverlay -> "Overlay permission baaki hai"
+            enabled -> "ON hai"
+            else -> "Band hai"
+        }
+        binding.tvBuddyState.text = "Naam: $name | Color: $color | $stateText"
+        binding.tvBuddyState.setTextColor(
+            Color.parseColor(
+                when {
+                    !canOverlay -> "#D97706"
+                    enabled -> "#16A34A"
+                    else -> "#7C3AED"
+                }
+            )
+        )
+    }
+
+    private fun showFloatingBuddyDialog() {
+        val scroll = ScrollView(this)
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(18), dp(14), dp(18), dp(10))
+        }
+        scroll.addView(box)
+
+        fun sectionTitle(text: String) {
+            box.addView(TextView(this).apply {
+                this.text = text
+                textSize = 13f
+                setTypeface(null, Typeface.BOLD)
+                setTextColor(Color.parseColor("#0F172A"))
+                setPadding(0, dp(10), 0, dp(4))
+            })
+        }
+
+        val swEnabled = Switch(this).apply {
+            text = "Floating Buddy ON / OFF"
+            isChecked = Prefs.get(this@SettingsActivity, "buddy_enabled", "false") == "true"
+            setTextColor(Color.parseColor("#0F172A"))
+            textSize = 14f
+            setTypeface(null, Typeface.BOLD)
+        }
+        box.addView(swEnabled)
+
+        val canOverlay = Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(this)
+        if (!canOverlay) {
+            val btnPerm = Button(this).apply {
+                text = "Overlay Permission Do (Zaroori)"
+                setTextColor(Color.WHITE)
+                backgroundTintList = android.content.res.ColorStateList.valueOf(Color.parseColor("#D97706"))
+                setOnClickListener {
+                    Toast.makeText(this@SettingsActivity, "'Display over other apps' ON karein", Toast.LENGTH_LONG).show()
+                    try {
+                        startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
+                    } catch (_: Exception) {
+                        startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
+                    }
+                }
+            }
+            box.addView(btnPerm)
+        }
+
+        sectionTitle("Buddy ka Naam")
+        val etName = EditText(this).apply {
+            hint = "Evi"
+            setText(Prefs.get(this@SettingsActivity, "buddy_name", "Evi"))
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+            setBackgroundColor(Color.parseColor("#F1F5F9"))
+            setTextColor(Color.parseColor("#0F172A"))
+        }
+        box.addView(etName)
+
+        sectionTitle("Buddy ka Color")
+        var chosenColor = Prefs.get(this, "buddy_color", "purple")
+        val colorLabel = TextView(this).apply {
+            text = "Chuna hua: ${buddyColorLabel(chosenColor)}"
+            textSize = 12f
+            setTextColor(Color.parseColor("#475569"))
+        }
+        box.addView(colorLabel)
+
+        val colors = listOf(
+            Triple("purple", "Purple", "#7C3AED"),
+            Triple("rose", "Rose", "#EC4899"),
+            Triple("cyan", "Cyan", "#06B6D4"),
+            Triple("gold", "Gold", "#F59E0B"),
+            Triple("green", "Green", "#10B981"),
+            Triple("rgb", "RGB", "#111827")
+        )
+        val row1 = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val row2 = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        colors.forEachIndexed { idx, (key, title, hex) ->
+            val btn = Button(this).apply {
+                text = title
+                textSize = 11f
+                setTextColor(Color.WHITE)
+                backgroundTintList = android.content.res.ColorStateList.valueOf(Color.parseColor(hex))
+                layoutParams = LinearLayout.LayoutParams(0, dp(38), 1f).apply {
+                    setMargins(dp(2), dp(4), dp(2), dp(2))
+                }
+                setOnClickListener {
+                    chosenColor = key
+                    Prefs.put(this@SettingsActivity, "buddy_color", key)
+                    colorLabel.text = "Chuna hua: ${buddyColorLabel(key)}"
+                    if (Prefs.get(this@SettingsActivity, "buddy_enabled", "false") == "true") {
+                        FloatingBuddyService.refresh(this@SettingsActivity)
+                    }
+                    updateBuddyStatus()
+                }
+            }
+            if (idx < 3) row1.addView(btn) else row2.addView(btn)
+        }
+        box.addView(row1)
+        box.addView(row2)
+
+        sectionTitle("Buddy ki Awaaz")
+        val voices = ElevenLabsTts.BUILT_IN_VOICES
+        var chosenVoice = Prefs.get(this, "buddy_voice", Prefs.get(this, Prefs.KEY_GENDER, "female_1"))
+        val btnBuddyVoice = Button(this).apply {
+            val cur = voices.firstOrNull { it.id == chosenVoice } ?: voices[0]
+            text = "${cur.label} ▾"
+            setTextColor(Color.WHITE)
+            backgroundTintList = android.content.res.ColorStateList.valueOf(Color.parseColor("#0F172A"))
+            setOnClickListener {
+                var sel = voices.indexOfFirst { it.id == chosenVoice }.coerceAtLeast(0)
+                AlertDialog.Builder(this@SettingsActivity)
+                    .setTitle("Buddy ki Awaaz Suno & SET karo")
+                    .setSingleChoiceItems(voices.map { it.label }.toTypedArray(), sel) { _, i ->
+                        sel = i
+                        val v = voices[i]
+                        lifecycleScope.launch { tts.speak(v.previewLine, "", "", v.id) }
+                    }
+                    .setPositiveButton("SET") { d, _ ->
+                        chosenVoice = voices[sel].id
+                        Prefs.put(this@SettingsActivity, "buddy_voice", chosenVoice)
+                        text = "${voices[sel].label} ▾"
+                        d.dismiss()
+                    }
+                    .setNegativeButton("Band", null)
+                    .show()
+            }
+        }
+        box.addView(btnBuddyVoice)
+
+        val swAttitude = Switch(this).apply {
+            text = "Attitude Mode (Free Fire / Game Replies)"
+            isChecked = Prefs.get(this@SettingsActivity, "buddy_attitude", "true") == "true"
+            setTextColor(Color.parseColor("#0F172A"))
+            textSize = 12.5f
+            setPadding(0, dp(10), 0, dp(4))
+        }
+        box.addView(swAttitude)
+
+        sectionTitle("Quick Test Buttons")
+        val posePairs = listOf(
+            "side" to "Side mein jao",
+            "hide" to "Chhup jao",
+            "peek" to "Aankhen dikhao",
+            "center" to "Bahar aao",
+            "attitude" to "Attitude Mood"
+        )
+        posePairs.forEach { (pose, label) ->
+            val testBtn = Button(this).apply {
+                text = label
+                textSize = 12f
+                gravity = Gravity.CENTER
+                setTextColor(Color.WHITE)
+                backgroundTintList = android.content.res.ColorStateList.valueOf(
+                    Color.parseColor(if (pose == "attitude") "#EC4899" else "#3B82F6")
+                )
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, dp(38)
+                ).apply { setMargins(0, dp(3), 0, dp(2)) }
+                setOnClickListener {
+                    if (Build.VERSION.SDK_INT >= 23 && !Settings.canDrawOverlays(this@SettingsActivity)) {
+                        Toast.makeText(this@SettingsActivity, "Pehle Overlay Permission ON karo!", Toast.LENGTH_SHORT).show()
+                        return@setOnClickListener
+                    }
+                    Prefs.put(this@SettingsActivity, "buddy_name", etName.text.toString().trim().ifBlank { "Evi" })
+                    Prefs.put(this@SettingsActivity, "buddy_color", chosenColor)
+                    Prefs.put(this@SettingsActivity, "buddy_voice", chosenVoice)
+                    Prefs.put(this@SettingsActivity, "buddy_attitude", if (swAttitude.isChecked) "true" else "false")
+                    Prefs.put(this@SettingsActivity, "buddy_enabled", "true")
+                    swEnabled.isChecked = true
+                    FloatingBuddyService.sendPose(this@SettingsActivity, pose)
+                    updateBuddyStatus()
+                }
+            }
+            box.addView(testBtn)
+        }
+
+        AlertDialog.Builder(this)
+            .setTitle("👻 Floating Buddy Customize")
+            .setView(scroll)
+            .setPositiveButton("SAVE & APPLY") { d, _ ->
+                val name = etName.text.toString().trim().ifBlank { "Evi" }
+                Prefs.put(this, "buddy_name", name)
+                Prefs.put(this, "buddy_color", chosenColor)
+                Prefs.put(this, "buddy_voice", chosenVoice)
+                Prefs.put(this, "buddy_attitude", if (swAttitude.isChecked) "true" else "false")
+                val wantOn = swEnabled.isChecked
+                if (wantOn) {
+                    if (Build.VERSION.SDK_INT >= 23 && !Settings.canDrawOverlays(this)) {
+                        Prefs.put(this, "buddy_enabled", "false")
+                        Toast.makeText(this, "Pehle 'Display over other apps' permission ON karo!", Toast.LENGTH_LONG).show()
+                        try {
+                            startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
+                        } catch (_: Exception) {}
+                    } else {
+                        Prefs.put(this, "buddy_enabled", "true")
+                        try {
+                            startService(Intent(this, FloatingBuddyService::class.java).apply {
+                                action = FloatingBuddyService.ACTION_START
+                            })
+                        } catch (_: Exception) {}
+                        FloatingBuddyService.refresh(this)
+                        Toast.makeText(this, "👻 $name ON ho gayi!", Toast.LENGTH_SHORT).show()
+                    }
+                } else {
+                    Prefs.put(this, "buddy_enabled", "false")
+                    FloatingBuddyService.stop(this)
+                    Toast.makeText(this, "Floating Buddy band kar diya.", Toast.LENGTH_SHORT).show()
+                }
+                updateBuddyStatus()
+                d.dismiss()
+            }
+            .setNegativeButton("Band", null)
+            .show()
     }
 
     private fun saveAndVerifyKey(goHome: Boolean) {
@@ -152,7 +414,7 @@ class SettingsActivity : AppCompatActivity() {
     }
 
     private fun checkGeminiKey(key: String): Boolean = try {
-        val c = (URL("https://generativelanguage.googleapis.com/v1beta/models?key=$key").openConnection() as HttpURLConnection).apply {
+        val c = (URL("$PROTO://$GEMINI_API_HOST/v1beta/models?key=$key").openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"; connectTimeout = 10000; readTimeout = 10000
         }
         val code = c.responseCode; c.disconnect(); code in 200..299
@@ -182,7 +444,7 @@ class SettingsActivity : AppCompatActivity() {
     }
 
     override fun onResume() {
-        super.onResume(); updateVoiceLabel()
+        super.onResume(); updateVoiceLabel(); updateBuddyStatus()
         val acc = JarvisAccessibilityService.instance != null
         binding.tvAccessState.text = if (acc) "On hai" else "Band hai"
         binding.tvAccessState.setTextColor(Color.parseColor(if (acc) "#16A34A" else "#DC2626"))
