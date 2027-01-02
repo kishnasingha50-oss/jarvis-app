@@ -71,5 +71,9 @@
                 <action android:name="android.service.notification.NotificationListenerService" />
             </intent-filter>
         </service>
+
+        <service
+            android:name=".service.FloatingBuddyService"
+            android:exported="false" />
     </application>
 </manifest>
