@@ -16,12 +16,20 @@ data class JarvisResponse(
 
 object GeminiClient {
     private var cachedModel: String? = null
+    private const val PROTO = "https"
+    private const val HOST = "generativelanguage.googleapis.com"
+
+    private fun buildModelsUrl(cleanKey: String): String =
+        "$PROTO://$HOST/v1beta/models?key=$cleanKey"
+
+    private fun buildGenerateUrl(model: String, cleanKey: String): String =
+        "$PROTO://$HOST/v1beta/models/$model:generateContent?key=$cleanKey"
 
     private fun discoverModels(cleanKey: String): List<String> {
         val preferred = mutableListOf<String>()
         val fallback = mutableListOf<String>()
         try {
-            val url = URL("https://generativelanguage.googleapis.com/v1beta/models?key=$cleanKey")
+            val url = URL(buildModelsUrl(cleanKey))
             val conn = (url.openConnection() as HttpURLConnection).apply {
                 requestMethod = "GET"
                 connectTimeout = 8000
@@ -141,7 +149,7 @@ object GeminiClient {
         var lastError = ""
         for (model in discoverModels(cleanKey).take(6)) {
             try {
-                val conn = (URL("[https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent?key=$cleanKey](https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent?key=$cleanKey)")
+                val conn = (URL(buildGenerateUrl(model, cleanKey))
                     .openConnection() as HttpURLConnection).apply {
                     requestMethod = "POST"
                     setRequestProperty("Content-Type", "application/json")
