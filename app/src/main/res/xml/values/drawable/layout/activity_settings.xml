@@ -2,210 +2,81 @@
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#E8F1FE"
+    android:background="#060B26"
     android:fillViewport="true">
 
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:orientation="vertical"
-        android:padding="14dp">
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:gravity="center_vertical"
-            android:orientation="horizontal"
-            android:paddingBottom="12dp">
-
-            <TextView
-                android:id="@+id/btnBack"
-                android:layout_width="40dp"
-                android:layout_height="40dp"
-                android:background="@drawable/bg_card"
-                android:backgroundTint="#FFFFFF"
-                android:clickable="true"
-                android:elevation="4dp"
-                android:focusable="true"
-                android:gravity="center"
-                android:text="←"
-                android:textColor="#0F172A"
-                android:textSize="18sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:gravity="center"
-                android:letterSpacing="0.16"
-                android:text="SETTINGS"
-                android:textColor="#0F172A"
-                android:textSize="15sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:id="@+id/btnSave"
-                android:layout_width="wrap_content"
-                android:layout_height="38dp"
-                android:background="@drawable/bg_card"
-                android:backgroundTint="#FFFFFF"
-                android:clickable="true"
-                android:elevation="4dp"
-                android:focusable="true"
-                android:gravity="center"
-                android:paddingHorizontal="16dp"
-                android:text="SAVE"
-                android:textColor="#0F172A"
-                android:textSize="12sp"
-                android:textStyle="bold" />
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="14dp">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical" android:orientation="horizontal" android:paddingBottom="12dp">
+            <TextView android:id="@+id/btnBack" android:layout_width="40dp" android:layout_height="40dp" android:background="@drawable/bg_card" android:backgroundTint="#132158" android:clickable="true" android:elevation="4dp" android:focusable="true" android:gravity="center" android:text="←" android:textColor="#93C5FD" android:textSize="18sp" android:textStyle="bold" />
+            <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:letterSpacing="0.16" android:text="SETTINGS" android:textColor="#FFFFFF" android:textSize="15sp" android:textStyle="bold" />
+            <TextView android:id="@+id/btnSave" android:layout_width="wrap_content" android:layout_height="38dp" android:background="@drawable/bg_card" android:backgroundTint="#7C3AED" android:clickable="true" android:elevation="4dp" android:focusable="true" android:gravity="center" android:paddingHorizontal="16dp" android:text="SAVE" android:textColor="#FFFFFF" android:textSize="12sp" android:textStyle="bold" />
         </LinearLayout>
 
-        <!-- 1. Jarvis ka naam -->
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="10dp"
-            android:background="@drawable/bg_card"
-            android:backgroundTint="#FFFFFF"
-            android:elevation="3dp"
-            android:orientation="vertical"
-            android:padding="12dp">
-            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Jarvis ka naam" android:textColor="#0F172A" android:textSize="13sp" android:textStyle="bold" />
-            <EditText android:id="@+id/etJarvisName" android:layout_width="match_parent" android:layout_height="42dp" android:layout_marginTop="6dp" android:background="@drawable/bg_card" android:backgroundTint="#F1F5F9" android:hint="Jarvis" android:paddingHorizontal="12dp" android:textColor="#0F172A" android:textSize="13sp" />
-            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:text="Isi naam se Jarvis khud ko pehchane." android:textColor="#64748B" android:textSize="10.5sp" />
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginBottom="10dp" android:background="@drawable/bg_card" android:backgroundTint="#121C47" android:elevation="3dp" android:orientation="vertical" android:padding="12dp">
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Jarvis / Evi ka naam" android:textColor="#FFFFFF" android:textSize="13sp" android:textStyle="bold" />
+            <EditText android:id="@+id/etJarvisName" android:layout_width="match_parent" android:layout_height="42dp" android:layout_marginTop="6dp" android:background="@drawable/bg_card" android:backgroundTint="#0A1130" android:hint="Evi" android:paddingHorizontal="12dp" android:textColor="#FFFFFF" android:textColorHint="#64748B" android:textSize="13sp" />
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:text="Isi naam se Jarvis/Evi khud ko pehchane." android:textColor="#93C5FD" android:textSize="10.5sp" />
         </LinearLayout>
 
-        <!-- 2. Awaaz -->
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="10dp"
-            android:background="@drawable/bg_card"
-            android:backgroundTint="#FFFFFF"
-            android:elevation="3dp"
-            android:orientation="vertical"
-            android:padding="12dp">
-            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Awaaz" android:textColor="#0F172A" android:textSize="13sp" android:textStyle="bold" />
-            <TextView android:id="@+id/btnVoiceChanger" android:layout_width="match_parent" android:layout_height="44dp" android:layout_marginTop="6dp" android:background="@drawable/bg_card" android:backgroundTint="#0F172A" android:clickable="true" android:focusable="true" android:gravity="center_vertical" android:paddingHorizontal="14dp" android:text="Girl 1: Kore (Sweet Real) ▾" android:textColor="#FFFFFF" android:textSize="13sp" android:textStyle="bold" />
-            <TextView android:id="@+id/tvCurrentVoice" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:text="3 Ladki, 2 Ladka aur 1 Venom awaaz." android:textColor="#64748B" android:textSize="10.5sp" />
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginBottom="10dp" android:background="@drawable/bg_card" android:backgroundTint="#121C47" android:elevation="3dp" android:orientation="vertical" android:padding="12dp">
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Awaaz" android:textColor="#FFFFFF" android:textSize="13sp" android:textStyle="bold" />
+            <TextView android:id="@+id/btnVoiceChanger" android:layout_width="match_parent" android:layout_height="44dp" android:layout_marginTop="6dp" android:background="@drawable/bg_card" android:backgroundTint="#7C3AED" android:clickable="true" android:focusable="true" android:gravity="center_vertical" android:paddingHorizontal="14dp" android:text="Girl (Default) ▾" android:textColor="#FFFFFF" android:textSize="13sp" android:textStyle="bold" />
+            <TextView android:id="@+id/tvCurrentVoice" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:text="11 real voices: Girl, Jarvis, Kore, Puck, Charon, Fenrir, Aoede, Leda, Orus, Zephyr, Venom." android:textColor="#93C5FD" android:textSize="10.5sp" />
         </LinearLayout>
 
-        <!-- 3. API Key -->
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="10dp"
-            android:background="@drawable/bg_card"
-            android:backgroundTint="#FFFFFF"
-            android:elevation="3dp"
-            android:orientation="vertical"
-            android:padding="12dp">
-            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="API key (Google Gemini)" android:textColor="#0F172A" android:textSize="13sp" android:textStyle="bold" />
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginBottom="10dp" android:background="@drawable/bg_card" android:backgroundTint="#121C47" android:elevation="3dp" android:orientation="vertical" android:padding="12dp">
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="API key (Google Gemini)" android:textColor="#FFFFFF" android:textSize="13sp" android:textStyle="bold" />
             <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:gravity="center_vertical" android:orientation="horizontal">
-                <EditText android:id="@+id/etGeminiKey" android:layout_width="0dp" android:layout_height="42dp" android:layout_weight="1" android:background="@drawable/bg_card" android:backgroundTint="#F1F5F9" android:hint="AIzaSy... yahan paste karein" android:inputType="textPassword" android:paddingHorizontal="12dp" android:textColor="#0F172A" android:textSize="13sp" />
-                <TextView android:id="@+id/btnToggleEye" android:layout_width="42dp" android:layout_height="42dp" android:layout_marginStart="8dp" android:background="@drawable/bg_card" android:backgroundTint="#0F172A" android:clickable="true" android:focusable="true" android:gravity="center" android:text="👁" android:textSize="16sp" />
+                <EditText android:id="@+id/etGeminiKey" android:layout_width="0dp" android:layout_height="42dp" android:layout_weight="1" android:background="@drawable/bg_card" android:backgroundTint="#0A1130" android:hint="AIzaSy... yahan paste karein" android:inputType="textPassword" android:paddingHorizontal="12dp" android:textColor="#FFFFFF" android:textColorHint="#64748B" android:textSize="13sp" />
+                <TextView android:id="@+id/btnToggleEye" android:layout_width="42dp" android:layout_height="42dp" android:layout_marginStart="8dp" android:background="@drawable/bg_card" android:backgroundTint="#1D2B64" android:clickable="true" android:focusable="true" android:gravity="center" android:text="👁" android:textSize="16sp" />
             </LinearLayout>
             <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:orientation="horizontal">
-                <Button android:id="@+id/btnGetApiKey" android:layout_width="0dp" android:layout_height="42dp" android:layout_weight="1" android:layout_marginEnd="6dp" android:backgroundTint="#3B82F6" android:text="Get Gemini API Key" android:textColor="#FFFFFF" android:textSize="12sp" android:textStyle="bold" />
-                <Button android:id="@+id/btnSaveKey" android:layout_width="wrap_content" android:layout_height="42dp" android:backgroundTint="#16A34A" android:paddingHorizontal="18dp" android:text="SAVE KEY" android:textColor="#FFFFFF" android:textSize="12sp" android:textStyle="bold" />
+                <Button android:id="@+id/btnGetApiKey" android:layout_width="0dp" android:layout_height="42dp" android:layout_weight="1" android:layout_marginEnd="6dp" android:backgroundTint="#2563EB" android:text="Get Gemini API Key" android:textColor="#FFFFFF" android:textSize="12sp" android:textStyle="bold" />
+                <Button android:id="@+id/btnSaveKey" android:layout_width="wrap_content" android:layout_height="42dp" android:backgroundTint="#10B981" android:paddingHorizontal="18dp" android:text="SAVE KEY" android:textColor="#FFFFFF" android:textSize="12sp" android:textStyle="bold" />
             </LinearLayout>
-            <TextView android:id="@+id/tvKeyStatus" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:text="SAVE KEY dabate hi key save hogi aur bolkar batayegi." android:textColor="#64748B" android:textSize="10.5sp" />
-            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:text="ElevenLabs API Key (Backup Real Voice - Optional)" android:textColor="#0F172A" android:textSize="12sp" android:textStyle="bold" />
-            <EditText android:id="@+id/etElevenKey" android:layout_width="match_parent" android:layout_height="40dp" android:layout_marginTop="4dp" android:background="@drawable/bg_card" android:backgroundTint="#F1F5F9" android:hint="sk_... (Gemini 429 limit par chalega)" android:inputType="textPassword" android:paddingHorizontal="12dp" android:textColor="#0F172A" android:textSize="12sp" />
-            <Button android:id="@+id/btnGetElevenKey" android:layout_width="match_parent" android:layout_height="38dp" android:layout_marginTop="6dp" android:backgroundTint="#0F172A" android:text="Get Free ElevenLabs Key" android:textColor="#FFFFFF" android:textSize="12sp" android:textStyle="bold" />
+            <TextView android:id="@+id/tvKeyStatus" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:text="SAVE KEY dabate hi key save hogi aur bolkar batayegi." android:textColor="#93C5FD" android:textSize="10.5sp" />
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:text="ElevenLabs API Key (Backup Real Voice - Optional)" android:textColor="#FFFFFF" android:textSize="12sp" android:textStyle="bold" />
+            <EditText android:id="@+id/etElevenKey" android:layout_width="match_parent" android:layout_height="40dp" android:layout_marginTop="4dp" android:background="@drawable/bg_card" android:backgroundTint="#0A1130" android:hint="sk_... (Gemini 429 limit par chalega)" android:inputType="textPassword" android:paddingHorizontal="12dp" android:textColor="#FFFFFF" android:textColorHint="#64748B" android:textSize="12sp" />
+            <Button android:id="@+id/btnGetElevenKey" android:layout_width="match_parent" android:layout_height="38dp" android:layout_marginTop="6dp" android:backgroundTint="#1D2B64" android:text="Get Free ElevenLabs Key" android:textColor="#FFFFFF" android:textSize="12sp" android:textStyle="bold" />
         </LinearLayout>
 
-        <!-- 4. Model -->
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="10dp"
-            android:background="@drawable/bg_card"
-            android:backgroundTint="#FFFFFF"
-            android:elevation="3dp"
-            android:orientation="vertical"
-            android:padding="12dp">
-            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Model" android:textColor="#0F172A" android:textSize="13sp" android:textStyle="bold" />
-            <EditText android:id="@+id/etModelName" android:layout_width="match_parent" android:layout_height="42dp" android:layout_marginTop="6dp" android:background="@drawable/bg_card" android:backgroundTint="#F1F5F9" android:hint="gemini-4-live" android:paddingHorizontal="12dp" android:textColor="#0F172A" android:textSize="13sp" />
-            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:text="Gemini Live model ka naam." android:textColor="#64748B" android:textSize="10.5sp" />
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginBottom="10dp" android:background="@drawable/bg_card" android:backgroundTint="#121C47" android:elevation="3dp" android:orientation="vertical" android:padding="12dp">
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Model" android:textColor="#FFFFFF" android:textSize="13sp" android:textStyle="bold" />
+            <EditText android:id="@+id/etModelName" android:layout_width="match_parent" android:layout_height="42dp" android:layout_marginTop="6dp" android:background="@drawable/bg_card" android:backgroundTint="#0A1130" android:hint="gemini-4-live" android:paddingHorizontal="12dp" android:textColor="#FFFFFF" android:textColorHint="#64748B" android:textSize="13sp" />
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:text="Gemini Live model ka naam." android:textColor="#93C5FD" android:textSize="10.5sp" />
         </LinearLayout>
 
-        <!-- 5. System prompt -->
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="10dp"
-            android:background="@drawable/bg_card"
-            android:backgroundTint="#FFFFFF"
-            android:elevation="3dp"
-            android:orientation="vertical"
-            android:padding="12dp">
-            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="System prompt" android:textColor="#0F172A" android:textSize="13sp" android:textStyle="bold" />
-            <EditText android:id="@+id/etSystemPrompt" android:layout_width="match_parent" android:layout_height="220dp" android:layout_marginTop="6dp" android:background="@drawable/bg_card" android:backgroundTint="#F1F5F9" android:gravity="top|start" android:inputType="textMultiLine" android:overScrollMode="always" android:padding="10dp" android:scrollbars="vertical" android:textColor="#0F172A" android:textSize="11.5sp" />
-            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:text="Jarvis ki poori hidayat; khali chhodo to default lagta hai." android:textColor="#64748B" android:textSize="10.5sp" />
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginBottom="10dp" android:background="@drawable/bg_card" android:backgroundTint="#121C47" android:elevation="3dp" android:orientation="vertical" android:padding="12dp">
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="System prompt" android:textColor="#FFFFFF" android:textSize="13sp" android:textStyle="bold" />
+            <EditText android:id="@+id/etSystemPrompt" android:layout_width="match_parent" android:layout_height="220dp" android:layout_marginTop="6dp" android:background="@drawable/bg_card" android:backgroundTint="#0A1130" android:gravity="top|start" android:inputType="textMultiLine" android:overScrollMode="always" android:padding="10dp" android:scrollbars="vertical" android:textColor="#E2E8F0" android:textSize="11.5sp" />
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:text="Jarvis ki poori hidayat; khali chhodo to default lagta hai." android:textColor="#93C5FD" android:textSize="10.5sp" />
         </LinearLayout>
 
-        <!-- 6. Accessibility -->
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="10dp"
-            android:background="@drawable/bg_card"
-            android:backgroundTint="#FFFFFF"
-            android:elevation="3dp"
-            android:orientation="vertical"
-            android:padding="12dp">
-            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Accessibility" android:textColor="#0F172A" android:textSize="13sp" android:textStyle="bold" />
-            <TextView android:id="@+id/tvAccessState" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="3dp" android:text="Band hai" android:textColor="#DC2626" android:textSize="12sp" android:textStyle="bold" />
-            <Button android:id="@+id/btnOpenAccessibility" android:layout_width="match_parent" android:layout_height="42dp" android:layout_marginTop="6dp" android:backgroundTint="#3B82F6" android:text="Accessibility on karo" android:textColor="#FFFFFF" android:textSize="13sp" android:textStyle="bold" />
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginBottom="10dp" android:background="@drawable/bg_card" android:backgroundTint="#121C47" android:elevation="3dp" android:orientation="vertical" android:padding="12dp">
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Accessibility" android:textColor="#FFFFFF" android:textSize="13sp" android:textStyle="bold" />
+            <TextView android:id="@+id/tvAccessState" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="3dp" android:text="Band hai" android:textColor="#F87171" android:textSize="12sp" android:textStyle="bold" />
+            <Button android:id="@+id/btnOpenAccessibility" android:layout_width="match_parent" android:layout_height="42dp" android:layout_marginTop="6dp" android:backgroundTint="#2563EB" android:text="Accessibility on karo" android:textColor="#FFFFFF" android:textSize="13sp" android:textStyle="bold" />
         </LinearLayout>
 
-        <!-- 7. Background -->
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="10dp"
-            android:background="@drawable/bg_card"
-            android:backgroundTint="#FFFFFF"
-            android:elevation="3dp"
-            android:orientation="vertical"
-            android:padding="12dp">
-            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Background" android:textColor="#0F172A" android:textSize="13sp" android:textStyle="bold" />
-            <TextView android:id="@+id/tvBgState" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="3dp" android:text="Check ho raha hai..." android:textColor="#D97706" android:textSize="12sp" android:textStyle="bold" />
-            <Button android:id="@+id/btnOpenAppInfo" android:layout_width="match_parent" android:layout_height="42dp" android:layout_marginTop="6dp" android:backgroundTint="#3B82F6" android:text="Background permission do" android:textColor="#FFFFFF" android:textSize="13sp" android:textStyle="bold" />
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginBottom="10dp" android:background="@drawable/bg_card" android:backgroundTint="#121C47" android:elevation="3dp" android:orientation="vertical" android:padding="12dp">
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Background" android:textColor="#FFFFFF" android:textSize="13sp" android:textStyle="bold" />
+            <TextView android:id="@+id/tvBgState" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="3dp" android:text="Check ho raha hai..." android:textColor="#FBBF24" android:textSize="12sp" android:textStyle="bold" />
+            <Button android:id="@+id/btnOpenAppInfo" android:layout_width="match_parent" android:layout_height="42dp" android:layout_marginTop="6dp" android:backgroundTint="#2563EB" android:text="Background permission do" android:textColor="#FFFFFF" android:textSize="13sp" android:textStyle="bold" />
         </LinearLayout>
 
-        <!-- 8. Floating Buddy (EVI-style Ghost Pet) -->
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="10dp"
-            android:background="@drawable/bg_card"
-            android:backgroundTint="#FFFFFF"
-            android:elevation="3dp"
-            android:orientation="vertical"
-            android:padding="12dp">
-            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="👻 FLOATING BUDDY" android:textColor="#0F172A" android:textSize="13sp" android:textStyle="bold" />
-            <TextView android:id="@+id/tvBuddyState" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="3dp" android:text="Naam: Evi | Color: Purple | Band hai" android:textColor="#7C3AED" android:textSize="12sp" android:textStyle="bold" />
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginBottom="10dp" android:background="@drawable/bg_card" android:backgroundTint="#121C47" android:elevation="3dp" android:orientation="vertical" android:padding="12dp">
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="👻 FLOATING BUDDY" android:textColor="#FFFFFF" android:textSize="13sp" android:textStyle="bold" />
+            <TextView android:id="@+id/tvBuddyState" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="3dp" android:text="Naam: Evi | Color: Purple | Band hai" android:textColor="#C084FC" android:textSize="12sp" android:textStyle="bold" />
             <Button android:id="@+id/btnFloatingBuddy" android:layout_width="match_parent" android:layout_height="44dp" android:layout_marginTop="6dp" android:backgroundTint="#7C3AED" android:text="👻 Floating Buddy Customize" android:textColor="#FFFFFF" android:textSize="13sp" android:textStyle="bold" />
-            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:text="Game ya kisi bhi app ke upar chalega: naam, color, voice, side/chhupna/aankhen dikhana set karo." android:textColor="#64748B" android:textSize="10.5sp" />
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:text="Game ya kisi bhi app ke upar chalega: naam, color, voice, side/chhupna/aankhen dikhana set karo." android:textColor="#93C5FD" android:textSize="10.5sp" />
         </LinearLayout>
 
-        <!-- 9. Yaadein / Logs -->
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:background="@drawable/bg_card"
-            android:backgroundTint="#FFFFFF"
-            android:elevation="3dp"
-            android:orientation="vertical"
-            android:padding="12dp">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:background="@drawable/bg_card" android:backgroundTint="#121C47" android:elevation="3dp" android:orientation="vertical" android:padding="12dp">
             <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical" android:orientation="horizontal">
-                <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Yaadein / Logs" android:textColor="#0F172A" android:textSize="13sp" android:textStyle="bold" />
-                <TextView android:id="@+id/btnClearHistory" android:layout_width="wrap_content" android:layout_height="28dp" android:background="@drawable/bg_card" android:backgroundTint="#FEE2E2" android:clickable="true" android:focusable="true" android:gravity="center" android:paddingHorizontal="12dp" android:text="Hatao" android:textColor="#B91C1C" android:textSize="11sp" android:textStyle="bold" />
+                <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Yaadein / Logs" android:textColor="#FFFFFF" android:textSize="13sp" android:textStyle="bold" />
+                <TextView android:id="@+id/btnClearHistory" android:layout_width="wrap_content" android:layout_height="28dp" android:background="@drawable/bg_card" android:backgroundTint="#7F1D1D" android:clickable="true" android:focusable="true" android:gravity="center" android:paddingHorizontal="12dp" android:text="Hatao" android:textColor="#FCA5A5" android:textSize="11sp" android:textStyle="bold" />
             </LinearLayout>
-            <TextView android:id="@+id/tvHistory" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:text="Abhi koi log nahi hai. API key kabhi log nahi hoti." android:textColor="#475569" android:textSize="11sp" />
+            <TextView android:id="@+id/tvHistory" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:text="Abhi koi log nahi hai. API key kabhi log nahi hoti." android:textColor="#CBD5E1" android:textSize="11sp" />
         </LinearLayout>
     </LinearLayout>
 </ScrollView>
