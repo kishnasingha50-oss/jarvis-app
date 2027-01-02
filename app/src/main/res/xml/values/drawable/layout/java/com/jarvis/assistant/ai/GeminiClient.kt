@@ -143,7 +143,7 @@ object GeminiClient {
 
         val body = JSONObject().apply {
             put("contents", JSONArray().put(JSONObject().put("parts", JSONArray().put(
-                JSONObject().put("text", "$systemPrompt$recentContext\nUser:$userCommand")
+                JSONObject().put("text", "$systemPrompt$recentContext\nUser: $userCommand")
             ))))
         }
 
@@ -174,4 +174,3 @@ object GeminiClient {
         JarvisResponse("Connection fail hua ($lastError). Internet aur API Key check karein.")
     }
 }
-,Description:Updated GeminiClient.kt with build_website action and safe URL construction,Overwrite:true,TargetFile:/working_dir/c_3fff350f91b2ac1a/artifacts/file_generation/ttl=63d/intermediate/JarvisAndroid/app/src/main/java/com/jarvis/assistant/ai/GeminiClient.kt,explanation:Verifying updated GeminiClient.kt}
