@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/rootLayout"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="#E8F1FE">
@@ -11,6 +12,15 @@
         android:contentDescription="Jarvis AI"
         android:scaleType="centerCrop"
         android:src="@drawable/jarvis_girl" />
+
+    <!-- Soft Glowing Theme Overlay (keeps girl avatar crisp & untouched underneath) -->
+    <View
+        android:id="@+id/themeOverlay"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:clickable="false"
+        android:focusable="false"
+        android:visibility="gone" />
 
     <!-- Top Header -->
     <LinearLayout
@@ -72,6 +82,21 @@
         </LinearLayout>
 
         <TextView
+            android:id="@+id/btnTheme"
+            android:layout_width="42dp"
+            android:layout_height="42dp"
+            android:layout_marginEnd="6dp"
+            android:background="@drawable/bg_card"
+            android:backgroundTint="#FFE4EC"
+            android:clickable="true"
+            android:elevation="5dp"
+            android:focusable="true"
+            android:gravity="center"
+            android:text="🎨"
+            android:textColor="#BE123C"
+            android:textSize="17sp" />
+
+        <TextView
             android:id="@+id/btnTelegram"
             android:layout_width="42dp"
             android:layout_height="42dp"
@@ -106,7 +131,7 @@
         </LinearLayout>
     </LinearLayout>
 
-    <!-- Full Messenger-Style Chat Area -->
+    <!-- Full Messenger-Style Chat Area (hidden on Home, shown below small avatar during chat) -->
     <ScrollView
         android:id="@+id/chatScroll"
         android:layout_width="match_parent"
@@ -137,7 +162,7 @@
         android:paddingHorizontal="12dp"
         android:paddingBottom="10dp">
 
-        <!-- Home-only info cards & KS/Share -->
+        <!-- Home-only info cards & KS/Share (hidden during Messenger chat mode) -->
         <LinearLayout
             android:id="@+id/homeCards"
             android:layout_width="match_parent"
@@ -205,7 +230,7 @@
             </LinearLayout>
         </LinearLayout>
 
-        <!-- Bottom Dock -->
+        <!-- Bottom Dock: Glass Round Buttons — HOME | LIVE | START/STOP | VOICE | SET -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="78dp"
