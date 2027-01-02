@@ -1,6 +1,7 @@
 package com.jarvis.assistant
 
 import android.Manifest
+import android.animation.ArgbEvaluator
 import android.animation.ObjectAnimator
 import android.animation.PropertyValuesHolder
 import android.animation.ValueAnimator
@@ -65,6 +66,7 @@ class MainActivity : AppCompatActivity() {
     private var savedSystemVol = -1
     private var idleAnimator: ObjectAnimator? = null
     private var micPulse: ObjectAnimator? = null
+    private var themeAnimator: ValueAnimator? = null
     private var wave1: View? = null
     private var wave2: View? = null
     private var waveAnim1: ObjectAnimator? = null
@@ -83,7 +85,9 @@ class MainActivity : AppCompatActivity() {
         tts = ElevenLabsTts(this)
         audioManager = getSystemService(Context.AUDIO_SERVICE) as AudioManager
         setupCircleAvatar()
+        applyTheme(Prefs.get(this, "app_theme", "sky"))
         binding.btnMenu.text = "⚙️"; binding.btnMenu.setOnClickListener { startActivity(Intent(this, SettingsActivity::class.java)) }
+        binding.btnTheme.setOnClickListener { showThemePicker() }
         binding.btnEnergy.setOnClickListener { Toast.makeText(this, "Jarvis Energy: 1 • Ready!", Toast.LENGTH_SHORT).show() }
         binding.btnTelegram.setOnClickListener {
             val u = Uri.parse("https://t.me/+jro8wqGuzAdkNTM9")
@@ -140,6 +144,128 @@ class MainActivity : AppCompatActivity() {
         PermItem("Change Wi-Fi", "Wi-Fi on/off karne ke liye.", true, true),
         PermItem("Network state", "Network/data status dekhne ke liye.", true, true)
     )
+
+    private fun showThemePicker() {
+        val ids = arrayOf("sky", "rose", "rgb", "purple", "gold")
+        val labels = arrayOf(
+            "Sky Blue (Normal)",
+            "Gulab Glow (गुलाबी चमकदार)",
+            "Chikmak RGB (मल्टी-कलर लाइव)",
+            "Purple Neon (जामुनी चमक)",
+            "Golden Chamak (सुनहरी चमक)"
+        )
+        val current = Prefs.get(this, "app_theme", "sky")
+        val checked = ids.indexOf(current).coerceAtLeast(0)
+        AlertDialog.Builder(this)
+            .setTitle("🎨 Home Screen Color Chuno")
+            .setSingleChoiceItems(labels, checked) { d, which ->
+                val chosen = ids[which]
+                Prefs.put(this, "app_theme", chosen)
+                applyTheme(chosen)
+                Toast.makeText(this, "Theme lag gaya: ${labels[which]}", Toast.LENGTH_SHORT).show()
+                d.dismiss()
+            }
+            .setNegativeButton("Band", null)
+            .show()
+    }
+
+    private fun setWaveColors(fill1: Int, fill2: Int, stroke: Int) {
+        (wave1?.background as? GradientDrawable)?.apply { setColor(fill1); setStroke(dp(2), stroke) }
+        (wave2?.background as? GradientDrawable)?.apply { setColor(fill2); setStroke(dp(2), stroke) }
+    }
+
+    private fun applyTheme(themeId: String) {
+        themeAnimator?.cancel()
+        themeAnimator = null
+        val overlay = binding.themeOverlay
+
+        when (themeId) {
+            "rose" -> {
+                overlay.visibility = View.VISIBLE
+                overlay.background = GradientDrawable(
+                    GradientDrawable.Orientation.TOP_BOTTOM,
+                    intArrayOf(
+                        Color.parseColor("#FFF0F5"),
+                        Color.parseColor("#F9A8D4"),
+                        Color.parseColor("#FB7185")
+                    )
+                )
+                setWaveColors(Color.parseColor("#44F43F5E"), Color.parseColor("#28EC4899"), Color.parseColor("#F43F5E"))
+                binding.btnTheme.backgroundTintList = android.content.res.ColorStateList.valueOf(Color.parseColor("#FDA4AF"))
+            }
+            "purple" -> {
+                overlay.visibility = View.VISIBLE
+                overlay.background = GradientDrawable(
+                    GradientDrawable.Orientation.TOP_BOTTOM,
+                    intArrayOf(
+                        Color.parseColor("#F5F3FF"),
+                        Color.parseColor("#C4B5FD"),
+                        Color.parseColor("#A855F7")
+                    )
+                )
+                setWaveColors(Color.parseColor("#44A855F7"), Color.parseColor("#287C3AED"), Color.parseColor("#A855F7"))
+                binding.btnTheme.backgroundTintList = android.content.res.ColorStateList.valueOf(Color.parseColor("#DDD6FE"))
+            }
+            "gold" -> {
+                overlay.visibility = View.VISIBLE
+                overlay.background = GradientDrawable(
+                    GradientDrawable.Orientation.TOP_BOTTOM,
+                    intArrayOf(
+                        Color.parseColor("#FFFBEB"),
+                        Color.parseColor("#FDE68A"),
+                        Color.parseColor("#F59E0B")
+                    )
+                )
+                setWaveColors(Color.parseColor("#44F59E0B"), Color.parseColor("#28FBBF24"), Color.parseColor("#F59E0B"))
+                binding.btnTheme.backgroundTintList = android.content.res.ColorStateList.valueOf(Color.parseColor("#FDE68A"))
+            }
+            "rgb" -> {
+                overlay.visibility = View.VISIBLE
+                val gd = GradientDrawable(
+                    GradientDrawable.Orientation.TL_BR,
+                    intArrayOf(Color.parseColor("#F472B6"), Color.parseColor("#818CF8"), Color.parseColor("#38BDF8"))
+                )
+                overlay.background = gd
+                val palette = intArrayOf(
+                    Color.parseColor("#FF6B9E"),
+                    Color.parseColor("#C084FC"),
+                    Color.parseColor("#38BDF8"),
+                    Color.parseColor("#34D399"),
+                    Color.parseColor("#FACC15"),
+                    Color.parseColor("#FB7185"),
+                    Color.parseColor("#FF6B9E")
+                )
+                val evaluator = ArgbEvaluator()
+                themeAnimator = ValueAnimator.ofFloat(0f, (palette.size - 1).toFloat()).apply {
+                    duration = 6500L
+                    repeatCount = ValueAnimator.INFINITE
+                    repeatMode = ValueAnimator.RESTART
+                    addUpdateListener { va ->
+                        val v = va.animatedValue as Float
+                        val idx = v.toInt().coerceIn(0, palette.size - 2)
+                        val frac = v - idx
+                        val c1 = evaluator.evaluate(frac, palette[idx], palette[idx + 1]) as Int
+                        val idx2 = (idx + 2) % (palette.size - 1)
+                        val c2 = evaluator.evaluate(frac, palette[idx2], palette[idx2 + 1]) as Int
+                        val idx3 = (idx + 4) % (palette.size - 1)
+                        val c3 = evaluator.evaluate(frac, palette[idx3], palette[idx3 + 1]) as Int
+                        gd.colors = intArrayOf(c1, c2, c3)
+                        val ring1 = Color.argb(85, Color.red(c2), Color.green(c2), Color.blue(c2))
+                        val ring2 = Color.argb(55, Color.red(c3), Color.green(c3), Color.blue(c3))
+                        setWaveColors(ring1, ring2, c1)
+                    }
+                    start()
+                }
+                binding.btnTheme.backgroundTintList = android.content.res.ColorStateList.valueOf(Color.parseColor("#F9A8D4"))
+            }
+            else -> {
+                overlay.visibility = View.GONE
+                binding.rootLayout.setBackgroundColor(Color.parseColor("#E8F1FE"))
+                setWaveColors(Color.parseColor("#3360A5FA"), Color.parseColor("#223B82F6"), Color.parseColor("#60A5FA"))
+                binding.btnTheme.backgroundTintList = android.content.res.ColorStateList.valueOf(Color.parseColor("#FFE4EC"))
+            }
+        }
+    }
 
     private fun refreshPerms() {
         val perms = get18Perms(); val ok = perms.count { it.ok }
@@ -311,7 +437,11 @@ class MainActivity : AppCompatActivity() {
             layoutParams = FrameLayout.LayoutParams(sz + dp(extra), sz + dp(extra), Gravity.CENTER).apply { bottomMargin = bm }; alpha = 0.35f
         }
         wave1 = mkRing("#3360A5FA", 30); wave2 = mkRing("#223B82F6", 70)
-        root.addView(wave2, 0); root.addView(wave1, 1)
+        // Keep themeOverlay strictly at the very back so the girl avatar stays crisp & untouched
+        root.removeView(binding.themeOverlay)
+        root.addView(binding.themeOverlay, 0)
+        root.addView(wave2, 1)
+        root.addView(wave1, 2)
         binding.ivAvatar.apply {
             layoutParams = FrameLayout.LayoutParams(sz, sz, Gravity.CENTER).apply { bottomMargin = bm }
             scaleType = android.widget.ImageView.ScaleType.CENTER_CROP; elevation = dp(10).toFloat()
@@ -449,5 +579,5 @@ class MainActivity : AppCompatActivity() {
     }
 
     private suspend fun speakNow(text: String) { isSpeaking = true; setGlow(true); muteBeep(false); tts.speak(text, "", "", Prefs.get(this@MainActivity, Prefs.KEY_GENDER, "female_1")); isSpeaking = false; if (!continuousListening) setGlow(false) }
-    override fun onDestroy() { permDialog?.dismiss(); continuousListening = false; idleAnimator?.cancel(); micPulse?.cancel(); muteBeep(false); speechRecognizer?.destroy(); tts.release(); super.onDestroy() }
+    override fun onDestroy() { permDialog?.dismiss(); continuousListening = false; themeAnimator?.cancel(); idleAnimator?.cancel(); micPulse?.cancel(); muteBeep(false); speechRecognizer?.destroy(); tts.release(); super.onDestroy() }
 }
