@@ -192,4 +192,37 @@ class JarvisAccessibilityService : AccessibilityService() {
     }
 
     fun tapSendButton(): Boolean = tapText("Send") || tapText("भेजें")
+
+    fun tapAnyText(labels: List<String>): Boolean {
+        for (lbl in labels) {
+            if (tapText(lbl)) return true
+        }
+        return false
+    }
+
+    // Fast non-blocking multi-step UI automation (each step waits only ~550ms)
+    fun runFastSequence(steps: List<Pair<String, List<String>>>, startDelayMs: Long = 900L) {
+        val h = android.os.Handler(android.os.Looper.getMainLooper())
+        fun runAt(idx: Int, retried: Boolean) {
+            if (idx >= steps.size) return
+            val (op, args) = steps[idx]
+            val ok = try {
+                when (op) {
+                    "tap_any" -> tapAnyText(args)
+                    "type" -> typeText(args.firstOrNull().orEmpty())
+                    "back" -> goBack()
+                    "scroll_down" -> scroll(true)
+                    "yt" -> tapYouTubeVideo(args.firstOrNull().orEmpty())
+                    else -> false
+                }
+            } catch (_: Exception) { false }
+
+            if (!ok && !retried) {
+                h.postDelayed({ runAt(idx, true) }, 500L)
+            } else {
+                h.postDelayed({ runAt(idx + 1, false) }, 550L)
+            }
+        }
+        h.postDelayed({ runAt(0, false) }, startDelayMs)
+    }
 }
