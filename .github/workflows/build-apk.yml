@@ -24,7 +24,7 @@ jobs:
           mkdir -p _stage/res/xml
 
           copy_one() {
-            f=$(find . -maxdepth 15 -type f -name "$1" ! -path "./.git/*" ! -path "./_stage/*" | head -n 1)
+            f=$(find . -type f -name "$1" ! -path "./.git/*" ! -path "./_stage/*" | head -n 1)
             if [ -n "$f" ]; then
               cp "$f" "$2"
               echo "Copied $f -> $2"
@@ -53,7 +53,7 @@ jobs:
           copy_one "accessibility_service_config.xml" "_stage/res/xml/accessibility_service_config.xml"
 
           # Automatically find the 3D girl image regardless of uppercase/extension (.png/.jpg/.jpeg/.webp)
-          img=$(find . -maxdepth 15 -type f \( -iname "*jarvis*.png" -o -iname "*jarvis*.jpg" -o -iname "*jarvis*.jpeg" -o -iname "*jarvis*.webp" -o -iname "*.png" -o -iname "*.jpg" -o -iname "*.jpeg" -o -iname "*.webp" \) ! -path "./.git/*" ! -path "./_stage/*" | head -n 1)
+          img=$(find . -type f \( -iname "*jarvis*.png" -o -iname "*jarvis*.jpg" -o -iname "*jarvis*.jpeg" -o -iname "*jarvis*.webp" -o -iname "*.png" -o -iname "*.jpg" -o -iname "*.jpeg" -o -iname "*.webp" \) ! -path "./.git/*" ! -path "./_stage/*" | head -n 1)
           if [ -n "$img" ]; then
             ext="${img##*.}"
             ext=$(echo "$ext" | tr '[:upper:]' '[:lower:]')
