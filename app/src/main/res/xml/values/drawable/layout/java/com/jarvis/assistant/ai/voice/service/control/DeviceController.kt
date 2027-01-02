@@ -45,6 +45,8 @@ object DeviceController {
             "set_timer" -> setTimer(context, target)
             "open_maps" -> openMaps(context, target)
             "whatsapp_message" -> sendWhatsApp(context, target)
+            "clear_whatsapp_chat" -> clearWhatsAppChat(context, svc, target)
+            "add_note_app" -> addNoteInApp(context, svc, target)
             "save_note" -> saveNote(context, target)
             "read_notes" -> readNotes(context)
             "remember" -> rememberFact(context, target)
@@ -285,6 +287,79 @@ object DeviceController {
                 "Contact '$rawName' save number nahi mila, WhatsApp khol diya hai."
             }
         } catch (_: Exception) { "WhatsApp open nahi ho paya." }
+    }
+
+    private fun clearWhatsAppChat(context: Context, svc: JarvisAccessibilityService?, nameRaw: String): String {
+        if (svc == null) return "Auto clear chat ke liye pehle Accessibility mein Krishna Jarvis AI Control ON karo."
+        val cleanName = nameRaw
+            .replace(Regex("(?i)\\b(whatsapp|me|mein|ka|ki|ke|chat|poora|pura|saara|sara|clear|delete|hata|kar|do|karo|bhai)\\b"), "")
+            .replace(Regex("\\s+"), " ").trim()
+        if (cleanName.isBlank()) return "Kiska WhatsApp chat clear karna hai? Naam batao."
+        val num = lookupContactNumber(context, cleanName)?.replace(Regex("[^0-9]"), "")
+        return try {
+            if (!num.isNullOrBlank()) {
+                val intl = if (num.length == 10) "91$num" else num
+                val uri = Uri.parse("$PROTO://$WA_HOST/send?phone=$intl")
+                context.startActivity(Intent(Intent.ACTION_VIEW, uri).apply {
+                    setPackage("com.whatsapp")
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                })
+                svc.runFastSequence(
+                    listOf(
+                        "tap_any" to listOf("More options", "अधिक विकल्प", "Menu"),
+                        "tap_any" to listOf("More", "अधिक"),
+                        "tap_any" to listOf("Clear chat", "चैट साफ़ करें", "चैट हटाएं"),
+                        "tap_any" to listOf("Clear chat", "Clear", "साफ़ करें")
+                    ),
+                    startDelayMs = 1100L
+                )
+                "Fast mode mein '$cleanName' ka WhatsApp chat clear kar rahi hoon!"
+            } else {
+                val wa = context.packageManager.getLaunchIntentForPackage("com.whatsapp")
+                if (wa != null) {
+                    wa.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    context.startActivity(wa)
+                    svc.runFastSequence(
+                        listOf(
+                            "tap_any" to listOf(cleanName),
+                            "tap_any" to listOf("More options", "अधिक विकल्प", "Menu"),
+                            "tap_any" to listOf("More", "अधिक"),
+                            "tap_any" to listOf("Clear chat", "चैट साफ़ करें", "चैट हटाएं"),
+                            "tap_any" to listOf("Clear chat", "Clear", "साफ़ करें")
+                        ),
+                        startDelayMs = 900L
+                    )
+                    "WhatsApp kholkar '$cleanName' ka chat clear kar rahi hoon!"
+                } else "WhatsApp phone mein nahi mila."
+            }
+        } catch (_: Exception) { "WhatsApp chat clear karne mein dikkat aayi." }
+    }
+
+    private fun addNoteInApp(context: Context, svc: JarvisAccessibilityService?, noteRaw: String): String {
+        val text = noteRaw
+            .replace(Regex("(?i)\\b(notebook|notebooks|note|notes|mein|me|jakar|jao|add|likh|likho|save|kar|do|karo|ye|sab)\\b"), "")
+            .replace(Regex("\\s+"), " ").trim().ifBlank { noteRaw.trim() }
+        if (text.isBlank()) return "Note mein kya likhna hai? Batao."
+        saveNote(context, text)
+        if (svc == null) return "Note save kar diya: $text"
+        val pm = context.packageManager
+        val notePkgs = listOf("com.google.android.keep", "com.miui.notes", "com.samsung.android.app.notes", "com.coloros.note", "com.transsion.notebook")
+        val launch = notePkgs.firstNotNullOfOrNull { pkg -> pm.getLaunchIntentForPackage(pkg) }
+        return if (launch != null) {
+            launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            context.startActivity(launch)
+            svc.runFastSequence(
+                listOf(
+                    "tap_any" to listOf("New text note", "Create", "New note", "Add", "Plus", "+"),
+                    "type" to listOf(text),
+                    "tap_any" to listOf("Save", "Done", "Navigate up", "Back")
+                ),
+                startDelayMs = 900L
+            )
+            "Notes kholkar '$text' likh aur save kar rahi hoon!"
+        } else {
+            "Note save kar diya: $text"
+        }
     }
 
     private fun saveNote(context: Context, note: String): String {
