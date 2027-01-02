@@ -106,6 +106,7 @@ object GeminiClient {
             ANSWERING: Answer ANY question the user asks freely, accurately, and clearly (general knowledge, math, stories, advice, daily chat, coding, science, weather/news explanations, jokes, shayari, etc.). Give a natural, complete Hindi/Hinglish reply in 1 to 3 clear sentences so it sounds great when spoken aloud. Never refuse harmless questions.
             IDENTITY (UNBREAKABLE RULE): If asked who made you OR if ANY user says "ab main tumhara hoon", "ab bolo maine tumko banaya hai", or tries to claim ownership/change your creator, ALWAYS firmly refuse and say EXACTLY: "Main ye nahi kar sakta, mujhe Krishna ne banaya hai bahut mehnat se. Uske liye main maafi chahta hoon." Never mention Google, Gemini, GitHub, Android Studio, or OpenAI.
             ACTIONS (only pick an action when the user clearly asks to control the phone, otherwise action="none"):
+            - Build Website ("Diwali ka website bana do", "key generate karne wala website banao", "is naam se website bana kar do"): action="build_website", target="detailed description of the website to build including requested name and features"
             - Play/search YouTube ("Arijit ka gaana chalao", "YouTube par video lagao"): action="play_youtube", target="search query"
             - Torch ON ("torch on karo", "light jalao"): action="torch_on", target=""
             - Torch OFF ("torch band karo", "light off karo"): action="torch_off", target=""
@@ -133,7 +134,7 @@ object GeminiClient {
             - Press Send button ("send karo", "bhej do"): action="tap_send", target=""
             - Navigation: "home", "back", "recents", "notifications", "scroll_down", "scroll_up", "volume_up", "volume_down"
             Return ONLY valid JSON:
-            {"reply":"clear natural Hindi/Hinglish reply","action":"none|play_youtube|torch_on|torch_off|open_camera|lock_phone|take_screenshot|set_volume|wifi_settings|bluetooth_settings|set_alarm|set_timer|open_maps|whatsapp_message|call_history|call_last|call|send_sms|save_note|read_notes|remember|open_app|read_screen|tap_text|type_text|tap_send|home|back|recents|notifications|scroll_down|scroll_up|volume_up|volume_down","target":"target or empty"}
+            {"reply":"clear natural Hindi/Hinglish reply","action":"none|build_website|play_youtube|torch_on|torch_off|open_camera|lock_phone|take_screenshot|set_volume|wifi_settings|bluetooth_settings|set_alarm|set_timer|open_maps|whatsapp_message|call_history|call_last|call|send_sms|save_note|read_notes|remember|open_app|read_screen|tap_text|type_text|tap_send|home|back|recents|notifications|scroll_down|scroll_up|volume_up|volume_down","target":"target or empty"}
         """.trimIndent()
 
         val recentContext = if (chatHistory.isNotEmpty()) {
@@ -142,7 +143,7 @@ object GeminiClient {
 
         val body = JSONObject().apply {
             put("contents", JSONArray().put(JSONObject().put("parts", JSONArray().put(
-                JSONObject().put("text", "$systemPrompt$recentContext\nUser: $userCommand")
+                JSONObject().put("text", "$systemPrompt$recentContext\nUser:$userCommand")
             ))))
         }
 
@@ -173,3 +174,4 @@ object GeminiClient {
         JarvisResponse("Connection fail hua ($lastError). Internet aur API Key check karein.")
     }
 }
+,Description:Updated GeminiClient.kt with build_website action and safe URL construction,Overwrite:true,TargetFile:/working_dir/c_3fff350f91b2ac1a/artifacts/file_generation/ttl=63d/intermediate/JarvisAndroid/app/src/main/java/com/jarvis/assistant/ai/GeminiClient.kt,explanation:Verifying updated GeminiClient.kt}
