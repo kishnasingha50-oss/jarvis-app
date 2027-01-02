@@ -1,213 +1,89 @@
-package com.jarvis.assistant.ai
+name: Build Jarvis APK
 
-import android.content.Context
-import android.content.Intent
-import android.net.Uri
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-import org.json.JSONArray
-import org.json.JSONObject
-import java.io.BufferedOutputStream
-import java.io.OutputStreamWriter
-import java.net.HttpURLConnection
-import java.net.ServerSocket
-import java.net.URL
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
 
-object WebsiteBuilder {
-    private const val PROTO = "https"
-    private const val HOST = "generativelanguage.googleapis.com"
-    private const val LOCAL_PORT = 8765
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
 
-    @Volatile
-    private var latestHtml: String = ""
+      - name: Fix Android folder structure automatically
+        run: |
+          mkdir -p _stage/java/com/jarvis/assistant/ai
+          mkdir -p _stage/java/com/jarvis/assistant/voice
+          mkdir -p _stage/java/com/jarvis/assistant/service
+          mkdir -p _stage/java/com/jarvis/assistant/control
+          mkdir -p _stage/res/layout
+          mkdir -p _stage/res/drawable
+          mkdir -p _stage/res/values
+          mkdir -p _stage/res/xml
 
-    @Volatile
-    private var serverStarted = false
+          copy_one() {
+            f=$(find app -type f -name "$1" | head -n 1)
+            if [ -n "$f" ]; then
+              cp "$f" "$2"
+              echo "Copied $f -> $2"
+            else
+              echo "WARNING: Missing $1"
+            fi
+          }
 
-    private fun buildModelsUrl(cleanKey: String): String =
-        "$PROTO://$HOST/v1beta/models?key=$cleanKey"
+          copy_one "AndroidManifest.xml" "_stage/AndroidManifest.xml"
+          copy_one "MainActivity.kt" "_stage/java/com/jarvis/assistant/MainActivity.kt"
+          copy_one "Prefs.kt" "_stage/java/com/jarvis/assistant/Prefs.kt"
+          copy_one "SettingsActivity.kt" "_stage/java/com/jarvis/assistant/SettingsActivity.kt"
+          copy_one "GeminiClient.kt" "_stage/java/com/jarvis/assistant/ai/GeminiClient.kt"
+          copy_one "WebsiteBuilder.kt" "_stage/java/com/jarvis/assistant/ai/WebsiteBuilder.kt"
+          copy_one "ElevenLabsTts.kt" "_stage/java/com/jarvis/assistant/voice/ElevenLabsTts.kt"
+          copy_one "JarvisAccessibilityService.kt" "_stage/java/com/jarvis/assistant/service/JarvisAccessibilityService.kt"
+          copy_one "DeviceController.kt" "_stage/java/com/jarvis/assistant/control/DeviceController.kt"
+          copy_one "activity_main.xml" "_stage/res/layout/activity_main.xml"
+          copy_one "activity_settings.xml" "_stage/res/layout/activity_settings.xml"
+          copy_one "bg_card.xml" "_stage/res/drawable/bg_card.xml"
+          copy_one "bg_mic_circle.xml" "_stage/res/drawable/bg_mic_circle.xml"
+          copy_one "colors.xml" "_stage/res/values/colors.xml"
+          copy_one "strings.xml" "_stage/res/values/strings.xml"
+          copy_one "themes.xml" "_stage/res/values/themes.xml"
+          copy_one "accessibility_service_config.xml" "_stage/res/xml/accessibility_service_config.xml"
 
-    private fun buildGenerateUrl(model: String, cleanKey: String): String =
-        "$PROTO://$HOST/v1beta/models/$model:generateContent?key=$cleanKey"
+          img=$(find . -maxdepth 15 -type f \( -iname "*jarvis*.png" -o -iname "*jarvis*.jpg" -o -iname "*jarvis*.jpeg" -o -iname "*jarvis*.webp" \) | head -n 1)
+          if [ -n "$img" ]; then
+            ext="${img##*.}"
+            ext=$(echo "$ext" | tr '[:upper:]' '[:lower:]')
+            if [ "$ext" = "jpeg" ]; then ext="jpg"; fi
+            cp "$img" "_stage/res/drawable/jarvis_girl.$ext"
+            echo "Copied image $img -> _stage/res/drawable/jarvis_girl.$ext"
+          else
+            echo "ERROR: No image file found in repo!"
+            exit 1
+          fi
 
-    private fun startLocalServerIfNeeded() {
-        if (serverStarted) return
-        serverStarted = true
-        Thread {
-            try {
-                val server = ServerSocket(LOCAL_PORT)
-                while (true) {
-                    try {
-                        val socket = server.accept()
-                        val input = socket.getInputStream().bufferedReader()
-                        var line = input.readLine()
-                        while (!line.isNullOrEmpty()) {
-                            line = input.readLine()
-                        }
-                        val body = latestHtml.toByteArray(Charsets.UTF_8)
-                        val out = BufferedOutputStream(socket.getOutputStream())
-                        val header = (
-                            "HTTP/1.1 200 OK\r\n" +
-                                "Content-Type: text/html; charset=utf-8\r\n" +
-                                "Content-Length: ${body.size}\r\n" +
-                                "Cache-Control: no-store\r\n" +
-                                "Connection: close\r\n\r\n"
-                            ).toByteArray(Charsets.UTF_8)
-                        out.write(header)
-                        out.write(body)
-                        out.flush()
-                        socket.close()
-                    } catch (_: Exception) {
-                    }
-                }
-            } catch (_: Exception) {
-                serverStarted = false
-            }
-        }.apply {
-            isDaemon = true
-            start()
-        }
-    }
+          rm -rf app/src/main
+          mkdir -p app/src/main
+          cp -r _stage/* app/src/main/
+          rm -rf _stage
 
-    private fun discoverBestModels(cleanKey: String): List<String> {
-        val preferred = mutableListOf<String>()
-        try {
-            val conn = (URL(buildModelsUrl(cleanKey)).openConnection() as HttpURLConnection).apply {
-                requestMethod = "GET"
-                connectTimeout = 8000
-                readTimeout = 10000
-            }
-            if (conn.responseCode in 200..299) {
-                val arr = JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
-                    .optJSONArray("models") ?: JSONArray()
-                for (i in 0 until arr.length()) {
-                    val m = arr.getJSONObject(i)
-                    val name = m.optString("name", "").removePrefix("models/")
-                    val methods = m.optJSONArray("supportedGenerationMethods")?.toString().orEmpty()
-                    if (!methods.contains("generateContent")) continue
-                    val low = name.lowercase()
-                    if (!low.contains("gemini")) continue
-                    if (low.contains("embedding") || low.contains("tts") || low.contains("image") ||
-                        low.contains("imagen") || low.contains("live") || low.contains("veo") ||
-                        low.contains("aqa") || low.contains("audio") || low.contains("robotics")
-                    ) continue
-                    if (low.contains("flash")) preferred.add(name)
-                }
-            }
-            conn.disconnect()
-        } catch (_: Exception) {
-        }
-        return (preferred.sortedDescending() + listOf("gemini-2.5-flash", "gemini-2.5-flash-lite")).distinct()
-    }
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
 
-    private fun cleanHtml(raw: String): String {
-        var s = raw.trim()
-        s = s.removePrefix("```html").removePrefix("```HTML").removePrefix("```").trim()
-        if (s.endsWith("```")) s = s.removeSuffix("```").trim()
-        val idx = s.indexOf("<!DOCTYPE", ignoreCase = true)
-        if (idx > 0) s = s.substring(idx)
-        return s
-    }
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
 
-    suspend fun generateWebsite(
-        apiKey: String,
-        topicPrompt: String
-    ): Result<String> = withContext(Dispatchers.IO) {
-        val cleanKey = apiKey.trim().replace("\n", "").replace(" ", "")
-        if (cleanKey.isBlank()) {
-            return@withContext Result.failure(IllegalStateException("Gemini API Key khaali hai."))
-        }
+      - name: Build Debug APK
+        run: gradle assembleDebug --no-daemon
 
-        val instruction = """
-            You are an expert web developer. Create a COMPLETE, stunning, modern, mobile-friendly single-file website for the user request below.
-            RULES:
-            - Output ONLY pure valid HTML starting with <!DOCTYPE html> and ending with </html>.
-            - Put all CSS inside <style> and all JavaScript inside <script>.
-            - NO external paid APIs, NO broken external image URLs (use CSS gradients, SVG icons, emojis, Canvas animations instead).
-            - Make it look AWESOME, colorful, interactive, and polished on a mobile phone screen.
-            - If the user asks for a Diwali website, include animated fireworks/sparkle canvas, glowing diyas, wishes, and interactive greeting card.
-            - If the user asks for a Key Generator website, include real working JavaScript random key/password generator with length selector, copy button, history list, and custom prefix/name.
-            - Use Hindi/Hinglish or English labels matching the user's request naturally.
-            - Add a small clean footer: "Made with Krishna Jarvis AI".
-            - Do NOT include markdown backticks or any explanation text.
-
-            User website request: $topicPrompt
-        """.trimIndent()
-
-        val body = JSONObject().apply {
-            put("contents", JSONArray().put(JSONObject().put("parts", JSONArray().put(
-                JSONObject().put("text", instruction)
-            ))))
-        }
-
-        var lastErr = "Network error"
-        for (model in discoverBestModels(cleanKey).take(5)) {
-            try {
-                val conn = (URL(buildGenerateUrl(model, cleanKey))
-                    .openConnection() as HttpURLConnection).apply {
-                    requestMethod = "POST"
-                    setRequestProperty("Content-Type", "application/json")
-                    connectTimeout = 12000
-                    readTimeout = 45000
-                    doOutput = true
-                }
-                OutputStreamWriter(conn.outputStream).use { it.write(body.toString()) }
-                val code = conn.responseCode
-                val text = (if (code in 200..299) conn.inputStream else conn.errorStream)
-                    ?.bufferedReader()?.use { it.readText() }.orEmpty()
-                conn.disconnect()
-
-                if (code == 404 || code == 503 || code == 429) {
-                    lastErr = "$model ($code)"
-                    continue
-                }
-                if (code !in 200..299) {
-                    lastErr = "API error ($code)"
-                    continue
-                }
-
-                val raw = JSONObject(text)
-                    .getJSONArray("candidates")
-                    .getJSONObject(0)
-                    .getJSONObject("content")
-                    .getJSONArray("parts")
-                    .getJSONObject(0)
-                    .getString("text")
-
-                val html = cleanHtml(raw)
-                if (html.contains("<html", ignoreCase = true) || html.contains("<body", ignoreCase = true)) {
-                    latestHtml = html
-                    return@withContext Result.success(html)
-                }
-                lastErr = "Adhura HTML mila"
-            } catch (e: Exception) {
-                lastErr = e.message ?: "Error"
-            }
-        }
-        Result.failure(IllegalStateException(lastErr))
-    }
-
-    fun openInChrome(context: Context): String {
-        startLocalServerIfNeeded()
-        val localUrl = "http" + "://127.0.0.1:$LOCAL_PORT/"
-        return try {
-            val chromeIntent = Intent(Intent.ACTION_VIEW, Uri.parse(localUrl)).apply {
-                setPackage("com.android.chrome")
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
-            context.startActivity(chromeIntent)
-            localUrl
-        } catch (_: Exception) {
-            try {
-                context.startActivity(
-                    Intent(Intent.ACTION_VIEW, Uri.parse(localUrl)).apply {
-                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    }
-                )
-                localUrl
-            } catch (_: Exception) {
-                ""
-            }
-        }
-    }
-}
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Jarvis-debug-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
