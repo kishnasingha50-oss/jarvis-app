@@ -5,24 +5,36 @@ import android.animation.ArgbEvaluator
 import android.animation.ObjectAnimator
 import android.animation.PropertyValuesHolder
 import android.animation.ValueAnimator
+import android.app.ActivityManager
 import android.app.AppOpsManager
 import android.app.Dialog
 import android.app.usage.UsageStatsManager
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
+import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.LinearGradient
 import android.graphics.Outline
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.RectF
+import android.graphics.Shader
 import android.graphics.Typeface
+import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.media.AudioManager
 import android.net.Uri
 import android.os.BatteryManager
 import android.os.Build
 import android.os.Bundle
+import android.os.Environment
 import android.os.PowerManager
 import android.os.Process
+import android.os.StatFs
+import android.provider.MediaStore
 import android.provider.Settings
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
@@ -32,7 +44,10 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.ViewOutlineProvider
 import android.view.animation.AccelerateDecelerateInterpolator
+import android.view.animation.LinearInterpolator
 import android.widget.FrameLayout
+import android.widget.GridLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -53,6 +68,7 @@ import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlin.math.sin
 
 class MainActivity : AppCompatActivity() {
     private lateinit var binding: ActivityMainBinding
@@ -63,8 +79,7 @@ class MainActivity : AppCompatActivity() {
     private var isSpeaking = false
     private var announcedAll = false
     private var permDialog: Dialog? = null
-    private var savedNotifVol = -1
-    private var savedSystemVol = -1
+    private var scanDialog: Dialog? = null
     private var idleAnimator: ObjectAnimator? = null
     private var micPulse: ObjectAnimator? = null
     private var themeAnimator: ValueAnimator? = null
@@ -89,7 +104,7 @@ class MainActivity : AppCompatActivity() {
         applyTheme(Prefs.get(this, "app_theme", "sky"))
         binding.btnMenu.text = "⚙️"; binding.btnMenu.setOnClickListener { startActivity(Intent(this, SettingsActivity::class.java)) }
         binding.btnTheme.setOnClickListener { showThemePicker() }
-        binding.btnEnergy.setOnClickListener { Toast.makeText(this, "Jarvis Energy: 1 • Ready!", Toast.LENGTH_SHORT).show() }
+        binding.btnEnergy.setOnClickListener { runNeonPhoneScan() }
         binding.btnTelegram.setOnClickListener {
             val u = Uri.parse("https://t.me/+jro8wqGuzAdkNTM9")
             try { startActivity(Intent(Intent.ACTION_VIEW, u).apply { setPackage("org.telegram.messenger") }) }
@@ -108,7 +123,17 @@ class MainActivity : AppCompatActivity() {
         binding.navSettings.setOnClickListener { startActivity(Intent(this, SettingsActivity::class.java)) }
 
         if (Prefs.get(this, "perms_confirmed") != "1") binding.root.post { showPermWizard() }
-        else if (Prefs.get(this, Prefs.KEY_GEMINI).isNotBlank()) lifecycleScope.launch { delay(400); startListening() }
+        else if (Prefs.get(this, Prefs.KEY_GEMINI).isNotBlank()) {
+            lifecycleScope.launch {
+                delay(450)
+                if (Prefs.get(this@MainActivity, "scan_done_once") != "1") {
+                    Prefs.put(this@MainActivity, "scan_done_once", "1")
+                    runNeonPhoneScan()
+                } else {
+                    startListening()
+                }
+            }
+        }
     }
 
     override fun onResume() { super.onResume(); refreshPerms(); if (permDialog?.isShowing == true) renderPermCards() }
@@ -268,6 +293,494 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private data class ScannedApp(
+        val label: String,
+        val pkg: String,
+        val icon: Drawable,
+        val isGame: Boolean
+    )
+
+    private fun scanInstalledApps(): List<ScannedApp> {
+        val pm = packageManager
+        val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        val resolved = pm.queryIntentActivities(intent, 0)
+        val seen = HashSet<String>()
+        val result = mutableListOf<ScannedApp>()
+        val gameKeywords = listOf(
+            "freefire", "free fire", "bgmi", "pubg", "callofduty", "codm", "cod ",
+            "minecraft", "ludo", "roblox", "subway", "asphalt", "clash", "brawl",
+            "candy", "temple", "chess", "carrom", "stumble", "genshin", "efootball"
+        )
+        for (ri in resolved) {
+            val pkg = ri.activityInfo.packageName
+            if (pkg == packageName || !seen.add(pkg)) continue
+            val label = try { ri.loadLabel(pm).toString() } catch (_: Exception) { pkg.substringAfterLast('.') }
+            val icon = try { ri.loadIcon(pm) } catch (_: Exception) { continue }
+            val ai = ri.activityInfo.applicationInfo
+            val lowLabel = label.lowercase()
+            val lowPkg = pkg.lowercase()
+            val catGame = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && ai.category == ApplicationInfo.CATEGORY_GAME
+            val flagGame = (ai.flags and ApplicationInfo.FLAG_IS_GAME) != 0
+            val kwGame = gameKeywords.any { lowLabel.contains(it) || lowPkg.contains(it) }
+            result.add(ScannedApp(label, pkg, icon, catGame || flagGame || kwGame))
+        }
+        return result.sortedBy { it.label.lowercase() }
+    }
+
+    private fun countMedia(uri: Uri): Int {
+        return try {
+            contentResolver.query(uri, arrayOf(MediaStore.MediaColumns._ID), null, null, null)?.use { it.count } ?: -1
+        } catch (_: Exception) {
+            -1
+        }
+    }
+
+    private fun runNeonPhoneScan() {
+        if (scanDialog?.isShowing == true) return
+        val dlg = Dialog(this, android.R.style.Theme_Black_NoTitleBar_Fullscreen)
+        scanDialog = dlg
+
+        val root = FrameLayout(this).apply {
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf(Color.parseColor("#040814"), Color.parseColor("#090F26"), Color.parseColor("#140B24"))
+            )
+        }
+
+        // Top Neon Close Button (X)
+        val btnClose = TextView(this).apply {
+            text = "✕"
+            textSize = 16f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.WHITE)
+            gravity = Gravity.CENTER
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(Color.parseColor("#33FFFFFF"))
+                setStroke(dp(1), Color.parseColor("#88FFFFFF"))
+            }
+            layoutParams = FrameLayout.LayoutParams(dp(40), dp(40), Gravity.TOP or Gravity.END).apply {
+                topMargin = dp(22)
+                marginEnd = dp(18)
+            }
+            setOnClickListener { dlg.dismiss() }
+        }
+
+        // Top Glowing AI Avatar with Rotating RGB Rings
+        val avatarWrap = FrameLayout(this).apply {
+            layoutParams = FrameLayout.LayoutParams(dp(170), dp(170), Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply {
+                topMargin = dp(28)
+            }
+        }
+        val ringView = NeonRingView(this).apply {
+            layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+        }
+        val avatarImg = ImageView(this).apply {
+            layoutParams = FrameLayout.LayoutParams(dp(118), dp(118), Gravity.CENTER)
+            setImageDrawable(binding.ivAvatar.drawable)
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            outlineProvider = object : ViewOutlineProvider() {
+                override fun getOutline(v: View, o: Outline) { o.setOval(0, 0, v.width, v.height) }
+            }
+            clipToOutline = true
+        }
+        avatarWrap.addView(ringView)
+        avatarWrap.addView(avatarImg)
+
+        // Dynamic Stage Content Area
+        val stageArea = FrameLayout(this).apply {
+            layoutParams = FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            ).apply {
+                topMargin = dp(212)
+                bottomMargin = dp(128)
+                leftMargin = dp(16)
+                rightMargin = dp(16)
+            }
+        }
+
+        // Bottom Live Caption + RGB Voice Wave
+        val captionTv = TextView(this).apply {
+            text = "Waking up Jarvis..."
+            textSize = 14f
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            setTextColor(Color.parseColor("#E0F2FE"))
+            layoutParams = FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.BOTTOM
+            ).apply {
+                bottomMargin = dp(76)
+                leftMargin = dp(22)
+                rightMargin = dp(22)
+            }
+        }
+
+        val waveView = NeonWaveView(this).apply {
+            layoutParams = FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                dp(68),
+                Gravity.BOTTOM
+            ).apply {
+                bottomMargin = dp(10)
+            }
+        }
+
+        root.addView(avatarWrap)
+        root.addView(stageArea)
+        root.addView(captionTv)
+        root.addView(waveView)
+        root.addView(btnClose)
+        dlg.setContentView(root)
+        dlg.show()
+
+        // Smooth continuous neon wave & rotating ring animations
+        val ringAnim = ValueAnimator.ofFloat(0f, 360f).apply {
+            duration = 2800L
+            repeatCount = ValueAnimator.INFINITE
+            interpolator = LinearInterpolator()
+            addUpdateListener {
+                ringView.angle = it.animatedValue as Float
+                ringView.invalidate()
+            }
+            start()
+        }
+        val waveAnim = ValueAnimator.ofFloat(0f, 100f).apply {
+            duration = 3200L
+            repeatCount = ValueAnimator.INFINITE
+            interpolator = LinearInterpolator()
+            addUpdateListener {
+                waveView.phase += 0.16f
+                waveView.invalidate()
+            }
+            start()
+        }
+        dlg.setOnDismissListener {
+            ringAnim.cancel()
+            waveAnim.cancel()
+        }
+
+        fun makeNodeCircle(iconDrawable: Drawable?, emoji: String, label: String, strokeColor: String, sizeDp: Int = 78): LinearLayout {
+            return LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER_HORIZONTAL
+                val circle = FrameLayout(this@MainActivity).apply {
+                    layoutParams = LinearLayout.LayoutParams(dp(sizeDp), dp(sizeDp))
+                    background = GradientDrawable().apply {
+                        shape = GradientDrawable.OVAL
+                        setColor(Color.parseColor("#22FFFFFF"))
+                        setStroke(dp(3), Color.parseColor(strokeColor))
+                    }
+                    elevation = dp(8).toFloat()
+                    if (iconDrawable != null) {
+                        addView(ImageView(this@MainActivity).apply {
+                            setImageDrawable(iconDrawable)
+                            layoutParams = FrameLayout.LayoutParams(dp(sizeDp - 24), dp(sizeDp - 24), Gravity.CENTER)
+                            scaleType = ImageView.ScaleType.FIT_CENTER
+                        })
+                    } else {
+                        addView(TextView(this@MainActivity).apply {
+                            text = emoji
+                            textSize = (sizeDp * 0.34f)
+                            gravity = Gravity.CENTER
+                            setTextColor(Color.WHITE)
+                            layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+                        })
+                    }
+                }
+                addView(circle)
+                addView(TextView(this@MainActivity).apply {
+                    text = label
+                    textSize = 11f
+                    typeface = Typeface.DEFAULT_BOLD
+                    setTextColor(Color.parseColor("#E2E8F0"))
+                    gravity = Gravity.CENTER
+                    setPadding(0, dp(5), 0, 0)
+                })
+                scaleX = 0.5f; scaleY = 0.5f; alpha = 0f
+                animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(420).start()
+            }
+        }
+
+        fun showConnectingLines(colorHex: String, targets: List<Pair<Float, Float>>) {
+            val linesView = object : View(this) {
+                private val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = Color.parseColor(colorHex)
+                    strokeWidth = dp(2).toFloat()
+                    style = Paint.Style.STROKE
+                }
+                override fun onDraw(canvas: Canvas) {
+                    val sx = width / 2f
+                    val sy = 0f
+                    for ((fx, fy) in targets) {
+                        canvas.drawLine(sx, sy, width * fx, height * fy, p)
+                    }
+                }
+            }.apply {
+                layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+            }
+            stageArea.addView(linesView)
+        }
+
+        val scanJob = lifecycleScope.launch {
+            val apps = scanInstalledApps()
+            val games = apps.filter { it.isGame }
+
+            // STAGE 0: Wake up
+            captionTv.text = "Oho... main abhi jaag rahi hoon! Pura phone scan kar rahi hoon..."
+            speakNow("Oho, mujhe abhi theek se dikhai nahi de raha hai, main abhi jaag rahi hoon! Ruko, tumhara pura mobile scan karke dekhti hoon.")
+            if (!dlg.isShowing) return@launch
+
+            // STAGE 1: All Installed Apps Grid
+            stageArea.removeAllViews()
+            val gridTitle = TextView(this@MainActivity).apply {
+                text = "ALL APPS DETECTED (${apps.size})"
+                textSize = 11.5f
+                letterSpacing = 0.16f
+                typeface = Typeface.DEFAULT_BOLD
+                setTextColor(Color.parseColor("#38BDF8"))
+                gravity = Gravity.CENTER
+                layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP)
+            }
+            val grid = GridLayout(this@MainActivity).apply {
+                columnCount = 5
+                layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER)
+            }
+            val previewApps = apps.take(25)
+            previewApps.forEachIndexed { idx, app ->
+                val iv = ImageView(this@MainActivity).apply {
+                    setImageDrawable(app.icon)
+                    layoutParams = GridLayout.LayoutParams().apply {
+                        width = dp(52); height = dp(52)
+                        setMargins(dp(5), dp(6), dp(5), dp(6))
+                    }
+                    alpha = 0f; scaleX = 0.3f; scaleY = 0.3f
+                    animate().alpha(1f).scaleX(1f).scaleY(1f).setStartDelay(idx * 45L).setDuration(300).start()
+                    ObjectAnimator.ofFloat(this, View.TRANSLATION_Y, 0f, -6f, 0f).apply {
+                        duration = 1600L + (idx % 4) * 200L
+                        repeatCount = ValueAnimator.INFINITE
+                        startDelay = idx * 60L
+                        start()
+                    }
+                }
+                grid.addView(iv)
+            }
+            stageArea.addView(gridTitle)
+            stageArea.addView(grid)
+            captionTv.text = "Total ${apps.size} apps mile! Sab ek-ek karke analyze kar rahi hoon."
+            speakNow("Oh, tumhare mobile mein total ${apps.size} apps hain! Sab ek-ek karke check kar rahi hoon.")
+            if (!dlg.isShowing) return@launch
+
+            // STAGE 2: Spotlight Social / Browser Apps with neon connecting lines
+            stageArea.removeAllViews()
+            val priorityPkgs = listOf("com.android.chrome", "com.whatsapp", "com.google.android.youtube", "com.instagram.android", "org.telegram.messenger")
+            val spotApps = priorityPkgs.mapNotNull { p -> apps.firstOrNull { it.pkg == p } }.ifEmpty { apps.take(3) }.take(3)
+            showConnectingLines("#6638BDF8", listOf(0.5f to 0.28f, 0.24f to 0.64f, 0.76f to 0.64f))
+            if (spotApps.isNotEmpty()) {
+                val n1 = makeNodeCircle(spotApps[0].icon, "📱", spotApps[0].label, "#38BDF8", 92).apply {
+                    layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = dp(48) }
+                }
+                stageArea.addView(n1)
+            }
+            if (spotApps.size >= 2) {
+                val n2 = makeNodeCircle(spotApps[1].icon, "💬", spotApps[1].label, "#F472B6", 78).apply {
+                    layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.START).apply { bottomMargin = dp(70); marginStart = dp(28) }
+                }
+                stageArea.addView(n2)
+            }
+            if (spotApps.size >= 3) {
+                val n3 = makeNodeCircle(spotApps[2].icon, "▶️", spotApps[2].label, "#A855F7", 78).apply {
+                    layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.END).apply { bottomMargin = dp(70); marginEnd = dp(28) }
+                }
+                stageArea.addView(n3)
+            }
+            val spotNames = spotApps.joinToString(", ") { it.label }
+            captionTv.text = "Dekha! $spotNames bhi install hain."
+            speakNow("Oh! Tumhare phone mein $spotNames bhi hain, sab mast chal rahe hain.")
+            if (!dlg.isShowing) return@launch
+
+            // STAGE 3: Game Detector Spotlight
+            stageArea.removeAllViews()
+            if (games.isNotEmpty()) {
+                val g = games.first()
+                val gWrap = LinearLayout(this@MainActivity).apply {
+                    orientation = LinearLayout.VERTICAL
+                    gravity = Gravity.CENTER
+                    layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER)
+                }
+                val iconBox = FrameLayout(this@MainActivity).apply {
+                    layoutParams = LinearLayout.LayoutParams(dp(146), dp(146))
+                    background = GradientDrawable().apply {
+                        cornerRadius = dp(28).toFloat()
+                        setColor(Color.parseColor("#2A1645"))
+                        setStroke(dp(4), Color.parseColor("#C084FC"))
+                    }
+                    elevation = dp(12).toFloat()
+                    addView(ImageView(this@MainActivity).apply {
+                        setImageDrawable(g.icon)
+                        layoutParams = FrameLayout.LayoutParams(dp(112), dp(112), Gravity.CENTER)
+                    })
+                }
+                ObjectAnimator.ofPropertyValuesHolder(
+                    iconBox,
+                    PropertyValuesHolder.ofFloat(View.SCALE_X, 0.94f, 1.06f),
+                    PropertyValuesHolder.ofFloat(View.SCALE_Y, 0.94f, 1.06f)
+                ).apply {
+                    duration = 800L; repeatCount = ValueAnimator.INFINITE; repeatMode = ValueAnimator.REVERSE; start()
+                }
+                gWrap.addView(iconBox)
+                gWrap.addView(TextView(this@MainActivity).apply {
+                    text = "🎮  ${g.label}"
+                    textSize = 18f
+                    typeface = Typeface.DEFAULT_BOLD
+                    setTextColor(Color.parseColor("#FDE68A"))
+                    gravity = Gravity.CENTER
+                    setPadding(0, dp(14), 0, 0)
+                })
+                stageArea.addView(gWrap)
+                captionTv.text = "Are wah! Aap ${g.label} game bhi khelte ho!"
+                speakNow("Are wah! Aap ${g.label} game bhi khelte ho? Bahut badiya!")
+            } else {
+                stageArea.addView(makeNodeCircle(null, "🎮", "No Heavy Game", "#34D399", 104).apply {
+                    layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER)
+                })
+                captionTv.text = "Koi heavy game nahi mila, phone bilkul clean hai!"
+                speakNow("Tumhare phone mein koi heavy game nahi mila, phone bilkul clean hai!")
+            }
+            if (!dlg.isShowing) return@launch
+
+            // STAGE 4: Phone Hardware & Health HUD
+            stageArea.removeAllViews()
+            val bi = registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+            val lvl = bi?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
+            val scl = bi?.getIntExtra(BatteryManager.EXTRA_SCALE, -1) ?: -1
+            val pct = if (lvl >= 0 && scl > 0) (lvl * 100) / scl else 0
+            val stat = StatFs(Environment.getDataDirectory().path)
+            val freeGb = (stat.availableBlocksLong * stat.blockSizeLong) / (1024L * 1024L * 1024L)
+            val am = getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+            val mi = ActivityManager.MemoryInfo()
+            am.getMemoryInfo(mi)
+            val freeRamGb = String.format(Locale.ENGLISH, "%.1f", mi.availMem / (1024.0 * 1024.0 * 1024.0))
+
+            showConnectingLines("#66F472B6", listOf(0.22f to 0.25f, 0.78f to 0.25f, 0.22f to 0.72f, 0.78f to 0.72f))
+            val phoneBox = View(this@MainActivity).apply {
+                layoutParams = FrameLayout.LayoutParams(dp(92), dp(156), Gravity.CENTER)
+                background = GradientDrawable(
+                    GradientDrawable.Orientation.TOP_BOTTOM,
+                    intArrayOf(Color.parseColor("#3338BDF8"), Color.parseColor("#33818CF8"))
+                ).apply {
+                    cornerRadius = dp(18).toFloat()
+                    setStroke(dp(3), Color.parseColor("#E0F2FE"))
+                }
+            }
+            stageArea.addView(phoneBox)
+            stageArea.addView(makeNodeCircle(null, "🧠", "RAM ${freeRamGb}GB", "#38BDF8", 74).apply {
+                layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.START).apply { topMargin = dp(24); marginStart = dp(14) }
+            })
+            stageArea.addView(makeNodeCircle(null, "💾", "Free ${freeGb}GB", "#818CF8", 74).apply {
+                layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.END).apply { topMargin = dp(24); marginEnd = dp(14) }
+            })
+            stageArea.addView(makeNodeCircle(null, "🔋", "Battery $pct%", "#F472B6", 74).apply {
+                layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.START).apply { bottomMargin = dp(40); marginStart = dp(14) }
+            })
+            stageArea.addView(makeNodeCircle(null, "📱", Build.MODEL.take(10), "#FACC15", 74).apply {
+                layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.END).apply { bottomMargin = dp(40); marginEnd = dp(14) }
+            })
+            captionTv.text = "Battery $pct% • Storage $freeGb GB free • RAM $freeRamGb GB free"
+            speakNow("Phone ki battery $pct percent hai, aur $freeGb GB storage abhi khaali hai.")
+            if (!dlg.isShowing) return@launch
+
+            // STAGE 5: Real Media Counter
+            stageArea.removeAllViews()
+            val photosCount = countMedia(MediaStore.Images.Media.EXTERNAL_CONTENT_URI)
+            val videosCount = countMedia(MediaStore.Video.Media.EXTERNAL_CONTENT_URI)
+            val audioCount = countMedia(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI)
+            val totalMedia = listOf(photosCount, videosCount, audioCount).filter { it >= 0 }.sum()
+
+            val card = LinearLayout(this@MainActivity).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER_HORIZONTAL
+                background = GradientDrawable().apply {
+                    cornerRadius = dp(22).toFloat()
+                    setColor(Color.parseColor("#CC0F172A"))
+                    setStroke(dp(2), Color.parseColor("#38BDF8"))
+                }
+                setPadding(dp(22), dp(22), dp(22), dp(22))
+                layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER)
+            }
+            val bigNum = TextView(this@MainActivity).apply {
+                text = "0"
+                textSize = 42f
+                typeface = Typeface.DEFAULT_BOLD
+                setTextColor(Color.WHITE)
+            }
+            card.addView(bigNum)
+            card.addView(TextView(this@MainActivity).apply {
+                text = if (totalMedia > 0) "FILES SCANNED" else "APPS SCANNED"
+                textSize = 11f
+                letterSpacing = 0.2f
+                setTextColor(Color.parseColor("#38BDF8"))
+                setPadding(0, 0, 0, dp(16))
+            })
+            val row = LinearLayout(this@MainActivity).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER
+            }
+            val statsList = listOf(
+                Triple("🖼️", if (photosCount >= 0) "$photosCount" else "--", "#38BDF8"),
+                Triple("🎬", if (videosCount >= 0) "$videosCount" else "--", "#818CF8"),
+                Triple("🎵", if (audioCount >= 0) "$audioCount" else "--", "#F472B6"),
+                Triple("📱", "${apps.size}", "#34D399")
+            )
+            statsList.forEach { (emo, cnt, col) ->
+                val pill = makeNodeCircle(null, emo, cnt, col, 58).apply {
+                    layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                        leftMargin = dp(6); rightMargin = dp(6)
+                    }
+                }
+                row.addView(pill)
+            }
+            card.addView(row)
+            stageArea.addView(card)
+
+            val targetCount = if (totalMedia > 0) totalMedia else apps.size
+            ValueAnimator.ofInt(0, targetCount).apply {
+                duration = 1500L
+                addUpdateListener { bigNum.text = "${it.animatedValue}" }
+                start()
+            }
+            val mediaSpeech = if (photosCount >= 0) "Phone mein $photosCount photos, $videosCount videos aur $audioCount audio files mili hain."
+            else "Storage aur media check poora hua, total ${apps.size} apps active hain."
+            captionTv.text = mediaSpeech
+            speakNow(mediaSpeech)
+            if (!dlg.isShowing) return@launch
+
+            // STAGE 6: Final System Hub
+            stageArea.removeAllViews()
+            val okPerms = get18Perms().count { it.ok }
+            showConnectingLines("#66FACC15", listOf(0.5f to 0.22f, 0.22f to 0.50f, 0.78f to 0.50f, 0.5f to 0.78f))
+            stageArea.addView(makeNodeCircle(null, "🔔", "Notif OK", "#FACC15", 72).apply {
+                layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = dp(18) }
+            })
+            stageArea.addView(makeNodeCircle(null, "📦", "${apps.size} Apps", "#F472B6", 72).apply {
+                layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER_VERTICAL or Gravity.START).apply { marginStart = dp(18) }
+            })
+            stageArea.addView(makeNodeCircle(null, "📞", "Call Ready", "#38BDF8", 72).apply {
+                layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER_VERTICAL or Gravity.END).apply { marginEnd = dp(18) }
+            })
+            stageArea.addView(makeNodeCircle(null, "💬", "$okPerms/18 OK", "#34D399", 72).apply {
+                layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = dp(18) }
+            })
+            captionTv.text = "Scan poora ho gaya Krishna! Main bilkul ready hoon."
+            speakNow("Scan poora ho gaya Krishna! Tumhara phone bilkul smart aur ready hai. Ab batao, kya karna hai?")
+            delay(1400)
+            if (dlg.isShowing) dlg.dismiss()
+        }
+        dlg.setOnCancelListener { scanJob.cancel() }
+    }
+
     private fun refreshPerms() {
         val perms = get18Perms(); val ok = perms.count { it.ok }
         binding.tvPermStatus.text = "Permissions: $ok / ${perms.size} allowed"
@@ -323,7 +836,7 @@ class MainActivity : AppCompatActivity() {
             text = "CONFIRM & CONTINUE"; textSize = 13f; typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER; letterSpacing = 0.08f
             setTextColor(Color.parseColor("#0F172A")); background = cardBg("#EDF4FC", "#94A3B8", 24); elevation = dp(4).toFloat()
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(46))
-            setOnClickListener { Prefs.put(this@MainActivity, "perms_confirmed", "1"); dlg.dismiss(); refreshPerms(); lifecycleScope.launch { speakNow("Main bilkul ready hoon Krishna!") } }
+            setOnClickListener { Prefs.put(this@MainActivity, "perms_confirmed", "1"); dlg.dismiss(); refreshPerms(); runNeonPhoneScan() }
         })
         root.addView(ftr); dlg.setContentView(root)
     }
@@ -438,7 +951,6 @@ class MainActivity : AppCompatActivity() {
             layoutParams = FrameLayout.LayoutParams(sz + dp(extra), sz + dp(extra), Gravity.CENTER).apply { bottomMargin = bm }; alpha = 0.35f
         }
         wave1 = mkRing("#3360A5FA", 30); wave2 = mkRing("#223B82F6", 70)
-        // Keep themeOverlay strictly at the very back so the girl avatar stays crisp & untouched
         root.removeView(binding.themeOverlay)
         root.addView(binding.themeOverlay, 0)
         root.addView(wave2, 1)
@@ -504,6 +1016,12 @@ class MainActivity : AppCompatActivity() {
 
     private fun localStatusReply(cmd: String): String? {
         val c = cmd.lowercase()
+        val isScanAsk = c.contains("phone scan") || c.contains("mobile scan") || c.contains("scan karo") ||
+            c.contains("analyze karo") || c.contains("स्कैन") || c.contains("एनालाइज")
+        if (isScanAsk) {
+            runNeonPhoneScan()
+            return "__SCAN__"
+        }
         val isBatteryAsk = (c.contains("battery") || c.contains("बैटरी") || c.contains("charge")) &&
             (c.contains("kitn") || c.contains("percent") || c.contains("status") || c.contains("कितन") || c.contains("है") || c.contains("batao") || c.length <= 22)
         if (isBatteryAsk) {
@@ -557,6 +1075,7 @@ class MainActivity : AppCompatActivity() {
 
         lifecycleScope.launch {
             val local = localStatusReply(cmd)
+            if (local == "__SCAN__") return@launch
             val reply: String
             if (local != null) {
                 binding.tvStatus.text = "Done: info"
@@ -603,5 +1122,60 @@ class MainActivity : AppCompatActivity() {
     }
 
     private suspend fun speakNow(text: String) { isSpeaking = true; setGlow(true); muteBeep(false); tts.speak(text, "", "", Prefs.get(this@MainActivity, Prefs.KEY_GENDER, "female_1")); isSpeaking = false; if (!continuousListening) setGlow(false) }
-    override fun onDestroy() { permDialog?.dismiss(); continuousListening = false; themeAnimator?.cancel(); idleAnimator?.cancel(); micPulse?.cancel(); muteBeep(false); speechRecognizer?.destroy(); tts.release(); super.onDestroy() }
+    override fun onDestroy() { scanDialog?.dismiss(); permDialog?.dismiss(); continuousListening = false; themeAnimator?.cancel(); idleAnimator?.cancel(); micPulse?.cancel(); muteBeep(false); speechRecognizer?.destroy(); tts.release(); super.onDestroy() }
+}
+
+private class NeonRingView(context: Context) : View(context) {
+    var angle = 0f
+    private val p1 = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 9f; strokeCap = Paint.Cap.ROUND; color = Color.parseColor("#38BDF8") }
+    private val p2 = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 7f; strokeCap = Paint.Cap.ROUND; color = Color.parseColor("#F472B6") }
+    private val p3 = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 5f; strokeCap = Paint.Cap.ROUND; color = Color.parseColor("#FACC15") }
+    private val r1 = RectF()
+    private val r2 = RectF()
+    private val r3 = RectF()
+
+    override fun onDraw(canvas: Canvas) {
+        val m = 18f
+        r1.set(m, m, width - m, height - m)
+        r2.set(m + 14f, m + 14f, width - m - 14f, height - m - 14f)
+        r3.set(m + 26f, m + 26f, width - m - 26f, height - m - 26f)
+        canvas.save(); canvas.rotate(angle, width / 2f, height / 2f); canvas.drawArc(r1, 0f, 210f, false, p1); canvas.restore()
+        canvas.save(); canvas.rotate(-angle * 1.4f, width / 2f, height / 2f); canvas.drawArc(r2, 40f, 190f, false, p2); canvas.restore()
+        canvas.save(); canvas.rotate(angle * 0.9f, width / 2f, height / 2f); canvas.drawArc(r3, 180f, 140f, false, p3); canvas.restore()
+    }
+}
+
+private class NeonWaveView(context: Context) : View(context) {
+    var phase = 0f
+    private val path = Path()
+    private val paint1 = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 6f }
+    private val paint2 = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 4f }
+
+    override fun onDraw(canvas: Canvas) {
+        val w = width.toFloat()
+        val h = height.toFloat()
+        val cy = h / 2f
+        paint1.shader = LinearGradient(0f, 0f, w, 0f, intArrayOf(Color.parseColor("#38BDF8"), Color.parseColor("#F472B6"), Color.parseColor("#FACC15"), Color.parseColor("#38BDF8")), null, Shader.TileMode.CLAMP)
+        paint2.shader = LinearGradient(0f, 0f, w, 0f, intArrayOf(Color.parseColor("#A855F7"), Color.parseColor("#38BDF8"), Color.parseColor("#F472B6")), null, Shader.TileMode.CLAMP)
+
+        path.reset()
+        var x = 0f
+        while (x <= w) {
+            val env = sin((x / w) * Math.PI).toFloat()
+            val y = cy + sin(x * 0.025f + phase).toFloat() * (h * 0.34f) * env
+            if (x == 0f) path.moveTo(x, y) else path.lineTo(x, y)
+            x += 8f
+        }
+        canvas.drawPath(path, paint1)
+
+        path.reset()
+        x = 0f
+        while (x <= w) {
+            val env = sin((x / w) * Math.PI).toFloat()
+            val y = cy + sin(x * 0.032f - phase * 1.3f).toFloat() * (h * 0.24f) * env
+            if (x == 0f) path.moveTo(x, y) else path.lineTo(x, y)
+            x += 8f
+        }
+        canvas.drawPath(path, paint2)
+    }
 }
