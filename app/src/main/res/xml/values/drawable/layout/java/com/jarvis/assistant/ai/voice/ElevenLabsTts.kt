@@ -43,12 +43,18 @@ class ElevenLabsTts(private val context: Context) {
 
     companion object {
         val BUILT_IN_VOICES = listOf(
-            VoicePreset("female_1", "👧 Ladki 1: Kore (Sweet Real)", true, "Kore", "Hello Krishna, main Kore hoon! Tumhare liye kya kholoon?"),
-            VoicePreset("female_2", "👧 Ladki 2: Aoede (Soft Calm)", true, "Aoede", "Namaste Krishna, main Aoede hoon, bilkul pyar se baat karungi."),
-            VoicePreset("female_3", "👧 Ladki 3: Leda (Cute Fast)", true, "Leda", "Hey Krishna! Main Leda hoon, jaldi bolo kya kaam hai!"),
-            VoicePreset("male_1", "👦 Ladka 1: Fenrir (Deep Serious)", false, "Fenrir", "Haan Krishna, main Fenrir hoon. Batao kya order hai."),
-            VoicePreset("male_2", "👦 Ladka 2: Puck (Friendly Fun)", false, "Puck", "Oye Krishna bhai! Main Puck hoon, bol kya dhamaka karein!"),
-            VoicePreset("venom", "🖤 Venom (Movie Monster Deep)", false, "Charon", "Hum Venom hain Krishna! Bolo, aaj kya tabahi machani hai?",
+            VoicePreset("female_1", "Girl (Default)", true, "Kore", "Hello Krishna, main tumhari default girl voice hoon! Batao kya kaam hai?"),
+            VoicePreset("jarvis", "Jarvis", false, "Orus", "Hello Krishna, main Jarvis hoon. Bolo aaj kya karna hai?",
+                "Speak in a calm, confident, smart AI assistant male voice in Hindi. "),
+            VoicePreset("kore", "Kore", true, "Kore", "Hello Krishna, main Kore hoon! Sweet aur real awaaz mein baat kar rahi hoon."),
+            VoicePreset("male_2", "Puck", false, "Puck", "Oye Krishna bhai! Main Puck hoon, bol kya dhamaka karein!"),
+            VoicePreset("charon", "Charon", false, "Charon", "Namaste Krishna, main Charon hoon. Bolo kya order hai."),
+            VoicePreset("male_1", "Fenrir", false, "Fenrir", "Haan Krishna, main Fenrir hoon. Batao kya kaam hai."),
+            VoicePreset("female_2", "Aoede", true, "Aoede", "Namaste Krishna, main Aoede hoon, bilkul pyar se baat karungi."),
+            VoicePreset("female_3", "Leda", true, "Leda", "Hey Krishna! Main Leda hoon, jaldi bolo kya kaam hai!"),
+            VoicePreset("orus", "Orus", false, "Orus", "Hello Krishna, main Orus hoon. Ekdum clear aur strong awaaz."),
+            VoicePreset("zephyr", "Zephyr", true, "Zephyr", "Hey Krishna! Main Zephyr hoon, halka aur fresh feel aa raha hai na?"),
+            VoicePreset("venom", "Venom", false, "Charon", "Hum Venom hain Krishna! Bolo, aaj kya tabahi machani hai?",
                 "Speak in an extremely deep, dark, gravelly, growling, booming Venom symbiote movie monster voice in Hindi. ")
         )
     }
