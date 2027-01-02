@@ -41,6 +41,7 @@ jobs:
           copy_one "WebsiteBuilder.kt" "_stage/java/com/jarvis/assistant/ai/WebsiteBuilder.kt"
           copy_one "ElevenLabsTts.kt" "_stage/java/com/jarvis/assistant/voice/ElevenLabsTts.kt"
           copy_one "JarvisAccessibilityService.kt" "_stage/java/com/jarvis/assistant/service/JarvisAccessibilityService.kt"
+          copy_one "FloatingBuddyService.kt" "_stage/java/com/jarvis/assistant/service/FloatingBuddyService.kt"
           copy_one "DeviceController.kt" "_stage/java/com/jarvis/assistant/control/DeviceController.kt"
           copy_one "activity_main.xml" "_stage/res/layout/activity_main.xml"
           copy_one "activity_settings.xml" "_stage/res/layout/activity_settings.xml"
@@ -51,7 +52,8 @@ jobs:
           copy_one "themes.xml" "_stage/res/values/themes.xml"
           copy_one "accessibility_service_config.xml" "_stage/res/xml/accessibility_service_config.xml"
 
-          img=$(find . -maxdepth 15 -type f \( -iname "*jarvis*.png" -o -iname "*jarvis*.jpg" -o -iname "*jarvis*.jpeg" -o -iname "*jarvis*.webp" \) | head -n 1)
+          # Automatically find the 3D girl image regardless of uppercase/extension (.png/.jpg/.jpeg/.webp)
+          img=$(find . -maxdepth 15 -type f \( -iname "*jarvis*.png" -o -iname "*jarvis*.jpg" -o -iname "*jarvis*.jpeg" -o -iname "*jarvis*.webp" -o -iname "*.png" -o -iname "*.jpg" -o -iname "*.jpeg" -o -iname "*.webp" \) ! -path "./.git/*" ! -path "./_stage/*" | head -n 1)
           if [ -n "$img" ]; then
             ext="${img##*.}"
             ext=$(echo "$ext" | tr '[:upper:]' '[:lower:]')
