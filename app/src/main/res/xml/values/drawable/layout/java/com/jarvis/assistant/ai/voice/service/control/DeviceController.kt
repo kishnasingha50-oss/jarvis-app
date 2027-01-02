@@ -22,6 +22,9 @@ import com.jarvis.assistant.Prefs
 import com.jarvis.assistant.service.JarvisAccessibilityService
 
 object DeviceController {
+    private const val PROTO = "https"
+    private const val YT_HOST = "www.youtube.com"
+    private const val WA_HOST = "api.whatsapp.com"
     private val mainHandler = Handler(Looper.getMainLooper())
 
     fun execute(context: Context, action: String, target: String): String {
@@ -29,6 +32,7 @@ object DeviceController {
         return when (action.lowercase()) {
             "open_app" -> openAppByName(context, target)
             "play_youtube" -> playYouTube(context, target)
+            "youtube_play" -> playYouTubeResult(svc, target)
             "torch_on" -> setTorch(context, true)
             "torch_off" -> setTorch(context, false)
             "open_camera" -> openCamera(context)
@@ -86,19 +90,47 @@ object DeviceController {
     private fun playYouTube(context: Context, query: String): String {
         val q = query.trim()
         if (q.isBlank()) return openAppByName(context, "YouTube")
-        val uri = Uri.parse("https://www.youtube.com/results?search_query=" + Uri.encode(q))
+        val uri = Uri.parse("$PROTO://$YT_HOST/results?search_query=" + Uri.encode(q))
         return try {
             context.startActivity(Intent(Intent.ACTION_VIEW, uri).apply {
                 setPackage("com.google.android.youtube")
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             })
-            "YouTube par '$q' search karke chala diya!"
+            if (JarvisAccessibilityService.instance != null) {
+                mainHandler.postDelayed({
+                    try {
+                        val ok = JarvisAccessibilityService.instance?.tapYouTubeVideo("first") ?: false
+                        if (!ok) {
+                            mainHandler.postDelayed({
+                                try { JarvisAccessibilityService.instance?.tapYouTubeVideo("first") } catch (_: Exception) {}
+                            }, 1600L)
+                        }
+                    } catch (_: Exception) {}
+                }, 2600L)
+                "YouTube par '$q' search karke pehla gaana chala rahi hoon!"
+            } else {
+                "YouTube par '$q' search kar diya! Auto-play ke liye Accessibility ON karo."
+            }
         } catch (_: Exception) {
             try {
                 context.startActivity(Intent(Intent.ACTION_VIEW, uri).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) })
                 "YouTube mein '$q' khol diya!"
             } catch (_: Exception) { "YouTube open nahi ho paya." }
         }
+    }
+
+    private fun playYouTubeResult(svc: JarvisAccessibilityService?, position: String): String {
+        if (svc == null) return "YouTube gaana tap karne ke liye pehle Accessibility ON karo."
+        val p = position.lowercase().trim()
+        if (p.contains("back") || p.contains("next") || p.contains("dusra") || p.contains("change")) {
+            svc.goBack()
+            mainHandler.postDelayed({
+                try { svc.tapYouTubeVideo(if (p.contains("middle") || p.contains("beech")) "middle" else if (p.contains("bottom") || p.contains("neeche")) "bottom" else "second") } catch (_: Exception) {}
+            }, 950L)
+            return "Back karke doosra gaana chala rahi hoon!"
+        }
+        val ok = svc.tapYouTubeVideo(p.ifBlank { "first" })
+        return if (ok) "Haan, YouTube par gaana play kar diya!" else "Video result nahi mila, thoda neeche scroll karke bolo."
     }
 
     private fun setTorch(context: Context, on: Boolean): String {
@@ -210,13 +242,15 @@ object DeviceController {
     private fun sendWhatsApp(context: Context, target: String): String {
         val parts = target.split("|", limit = 2)
         val rawName = parts.getOrNull(0)?.trim().orEmpty()
+            .replace(Regex("(?i)\\b(ko|sms|message|msg|bhejo|karo|bhai)\\b"), "")
+            .replace(Regex("\\s+"), " ").trim()
         val msg = parts.getOrNull(1)?.trim().orEmpty()
         if (rawName.isBlank() || msg.isBlank()) return "Kisko aur kya WhatsApp bhejna hai? Naam aur message batao."
         val num = lookupContactNumber(context, rawName)?.replace(Regex("[^0-9]"), "")
         return try {
             if (!num.isNullOrBlank()) {
                 val intl = if (num.length == 10) "91$num" else num
-                val uri = Uri.parse("https://api.whatsapp.com/send?phone=$intl&text=" + Uri.encode(msg))
+                val uri = Uri.parse("$PROTO://$WA_HOST/send?phone=$intl&text=" + Uri.encode(msg))
                 val intent = Intent(Intent.ACTION_VIEW, uri).apply {
                     setPackage("com.whatsapp")
                     addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -228,7 +262,14 @@ object DeviceController {
                 }
                 if (JarvisAccessibilityService.instance != null) {
                     mainHandler.postDelayed({
-                        try { JarvisAccessibilityService.instance?.tapSendButton() } catch (_: Exception) {}
+                        try {
+                            val sent = JarvisAccessibilityService.instance?.tapSendButton() ?: false
+                            if (!sent) {
+                                mainHandler.postDelayed({
+                                    try { JarvisAccessibilityService.instance?.tapSendButton() } catch (_: Exception) {}
+                                }, 1200L)
+                            }
+                        } catch (_: Exception) {}
                     }, 1800L)
                     "WhatsApp par '$rawName' ko message bhej rahi hoon!"
                 } else {
@@ -285,14 +326,36 @@ object DeviceController {
         return "Haan, maine $label open kar diya!"
     }
 
+    private fun normalizeForMatch(input: String): String {
+        val map = mapOf(
+            'अ' to "a", 'आ' to "a", 'इ' to "i", 'ई' to "i", 'उ' to "u", 'ऊ' to "u",
+            'ए' to "e", 'ऐ' to "ai", 'ओ' to "o", 'औ' to "au",
+            'क' to "k", 'ख' to "kh", 'ग' to "g", 'घ' to "gh",
+            'च' to "ch", 'छ' to "chh", 'ज' to "j", 'झ' to "jh",
+            'ट' to "t", 'ठ' to "th", 'ड' to "d", 'ढ' to "dh",
+            'त' to "t", 'थ' to "th", 'द' to "d", 'ध' to "dh", 'न' to "n",
+            'प' to "p", 'फ' to "f", 'ब' to "b", 'भ' to "bh", 'म' to "m",
+            'य' to "y", 'र' to "r", 'ल' to "l", 'व' to "v", 'श' to "sh",
+            'ष' to "sh", 'स' to "s", 'ह' to "h",
+            'ा' to "a", 'ि' to "i", 'ी' to "i", 'ु' to "u", 'ू' to "u",
+            'े' to "e", 'ै' to "ai", 'ो' to "o", 'ौ' to "au", '्' to ""
+        )
+        val sb = StringBuilder()
+        for (ch in input.lowercase()) {
+            sb.append(map[ch] ?: ch)
+        }
+        return sb.toString().trim()
+    }
+
     private fun lookupContactNumber(context: Context, nameOrNumber: String): String? {
         val cleaned = nameOrNumber.trim()
         if (cleaned.isBlank()) return null
         val digitsOnly = cleaned.replace(Regex("[^0-9+]"), "")
         if (cleaned.any { it.isDigit() } && digitsOnly.length >= 6) return digitsOnly
 
-        val queryLow = cleaned.lowercase()
-        val queryWords = queryLow.split(" ").filter { it.length >= 2 }
+        val queryLow = normalizeForMatch(cleaned)
+        val rawLow = cleaned.lowercase()
+        val queryWords = (queryLow.split(" ") + rawLow.split(" ")).filter { it.length >= 2 }.distinct()
 
         // 1. Search Contacts (fuzzy case-insensitive match)
         if (ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED) {
