@@ -1010,7 +1010,7 @@ class MainActivity : AppCompatActivity() {
                     override fun onResults(res: Bundle?) { val sp = res?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty(); if (sp.isNotBlank()) runCommand(sp) else if (continuousListening && !isSpeaking) lifecycleScope.launch { delay(150); listenOnce() } }
                 })
             }
-            speechRecognizer?.startListening(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply { putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM); putExtra(RecognizerIntent.EXTRA_LANGUAGE, "hi-IN"); putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1) })
+            speechRecognizer?.startListening(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply { putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM); putExtra(RecognizerIntent.EXTRA_LANGUAGE, "en-IN"); putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1) })
         }
     }
 
@@ -1021,6 +1021,19 @@ class MainActivity : AppCompatActivity() {
         if (isScanAsk) {
             runNeonPhoneScan()
             return "__SCAN__"
+        }
+        val ytWord = c.contains("gaana") || c.contains("gana") || c.contains("song") || c.contains("video") || c.contains("play") || c.contains("chalao") || c.contains("lagao") || c.contains("tap")
+        if (ytWord && (c.contains("dusra") || c.contains("doosra") || c.contains("second") || c.contains("next") || c.contains("change") || c.contains("badlo") || c.contains("back karke"))) {
+            return DeviceController.execute(this, "youtube_play", "back_next")
+        }
+        if (ytWord && (c.contains("beech") || c.contains("middle") || c.contains("mid"))) {
+            return DeviceController.execute(this, "youtube_play", "middle")
+        }
+        if (ytWord && (c.contains("neeche") || c.contains("niche") || c.contains("bottom") || c.contains("last"))) {
+            return DeviceController.execute(this, "youtube_play", "bottom")
+        }
+        if (ytWord && (c.contains("pehla") || c.contains("first") || c.contains("upar") || c.contains("top"))) {
+            return DeviceController.execute(this, "youtube_play", "first")
         }
         val isBatteryAsk = (c.contains("battery") || c.contains("बैटरी") || c.contains("charge")) &&
             (c.contains("kitn") || c.contains("percent") || c.contains("status") || c.contains("कितन") || c.contains("है") || c.contains("batao") || c.length <= 22)
